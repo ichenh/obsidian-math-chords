@@ -1,14 +1,11 @@
 import type { MathEnvironment } from "./types";
 
-/** Collapse YAML-style doubled backslashes before LaTeX control sequences. */
+/** Accept pasted, double-escaped commands without collapsing TeX row separators. */
 export function normalizeCommand(command: string): string {
-  let result = command;
-  let previous: string;
-  do {
-    previous = result;
-    result = result.replace(/\\(\\(?:[a-zA-Z]|[{}[\]().|&%#^_~]))/g, "$1");
-  } while (result !== previous);
-  return result;
+  if (!/^\s*\\\\[a-zA-Z{}().|&%#^_~]/.test(command)) return command;
+  const runs = command.match(/\\+/g);
+  if (runs?.some((run) => run.length % 2 !== 0)) return command;
+  return command.replace(/\\\\/g, "\\");
 }
 
 export function validateMathEnvironment(raw: unknown): MathEnvironment | null {

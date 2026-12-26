@@ -24,7 +24,7 @@ class ElementFixture {
   scrollWidth = 80;
   setCssProps = vi.fn();
   remove = vi.fn();
-  constructor(readonly ownerDocument: DocumentFixture) {}
+  constructor(readonly ownerDocument: DocumentFixture, readonly tag = "div") {}
   createDiv(options: { cls: string; text?: string }) {
     const child = new ElementFixture(this.ownerDocument);
     for (const name of options.cls.split(" ")) child.classes.add(name);
@@ -38,7 +38,9 @@ class ElementFixture {
   empty() { this.children = []; }
   appendChild(child: ElementFixture) { this.children.push(child); }
   querySelector(selector: string): ElementFixture | null {
-    return this.children.find((child) => child.hasClass(selector.slice(1))) ?? null;
+    return this.children.find((child) => selector.split(/,\s*/).some((part) =>
+      part.startsWith(".") ? child.hasClass(part.slice(1)) : child.tag === part,
+    )) ?? null;
   }
   instanceOf() { return true; }
   getBoundingClientRect() { return new Rect(0, 0, 80, 20); }
@@ -119,6 +121,18 @@ function setup(source = "$x + y$ after") {
 }
 
 describe("inline math preview work reuse", () => {
+  it("does not typeset a visible MathJax container a second time when it has no CSS class", async () => {
+    const { document, update } = setup();
+    vi.mocked(renderMath).mockReturnValueOnce(new ElementFixture(document, "mjx-container") as unknown as HTMLElement);
+    update();
+    await document.runTimers();
+    document.runFrame();
+    document.runFrame();
+    await Promise.resolve();
+    expect(renderMath).toHaveBeenCalledOnce();
+    expect(finishRenderMath).toHaveBeenCalledOnce();
+  });
+
   it("repositions unchanged math without copying the document or restarting MathJax", () => {
     const { view, update, host, document } = setup();
     const flatten = vi.spyOn(view.state.doc, "toString");

@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "No hay nuevos atajos predeterminados para combinar.",
   noticeKeysAndCommandRequired: "Las teclas y el comando son obligatorios.",
   noticeInvalidKeySequence: "Introduce una secuencia completa; cada combinación necesita exactamente una tecla que no sea modificadora.",
+  noticeShortcutInUse: "Esta secuencia ya está en uso. Edita el atajo existente o elige otras teclas.",
+  noticeShortcutsChanged: "La lista de atajos está desactualizada. Revisa y vuelve a cargar shortcuts.yaml antes de guardar.",
   noticeEnvFieldsRequired: "El nombre, inicio y fin son obligatorios.",
   noticeEnableEnvWrap: "Active el encapsulado de entorno en la configuración de Math Chords.",
   noticeMoveOutOfInlineMath: "Mueva primero el cursor fuera de las matemáticas inline.",

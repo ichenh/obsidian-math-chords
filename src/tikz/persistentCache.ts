@@ -1,3 +1,4 @@
+import { tikzArtifactBytes } from "./cache";
 import type { TikzRenderArtifact } from "./types";
 
 const STORE_NAME = "artifacts";
@@ -75,6 +76,9 @@ export class IndexedDbTikzCache implements TikzPersistentCache {
           transaction.objectStore(META_STORE_NAME).delete(key);
           return;
         }
+        // Native logs may include local paths or source excerpts. Remove
+        // legacy logs as entries are touched and only persist render data.
+        delete record.log;
         record.accessedAt = Date.now();
         store.put(record);
         transaction.objectStore(META_STORE_NAME).put({
@@ -90,7 +94,6 @@ export class IndexedDbTikzCache implements TikzPersistentCache {
           mediaType: record.mediaType,
           backend: record.backend,
           durationMs: record.durationMs,
-          log: record.log,
         };
       };
       transaction.oncomplete = () => resolve(artifact);
@@ -100,9 +103,7 @@ export class IndexedDbTikzCache implements TikzPersistentCache {
   }
 
   async set(key: string, artifact: TikzRenderArtifact): Promise<void> {
-    const size =
-      artifact.bytes.byteLength +
-      (artifact.exportPdfBytes?.byteLength ?? 0);
+    const size = tikzArtifactBytes(artifact);
     if (size > this.maxBytes) return;
     const database = await this.open();
     if (!database) return;
@@ -115,7 +116,6 @@ export class IndexedDbTikzCache implements TikzPersistentCache {
       mediaType: artifact.mediaType,
       backend: artifact.backend,
       durationMs: artifact.durationMs,
-      log: artifact.log,
       size,
       accessedAt,
     };
@@ -149,12 +149,14 @@ export class IndexedDbTikzCache implements TikzPersistentCache {
   }
 
   private open(): Promise<IDBDatabase | null> {
-    this.databasePromise ??= new Promise((resolve) => {
+    if (this.databasePromise) return this.databasePromise;
+    const opening = new Promise<IDBDatabase | null>((resolve) => {
       if (typeof indexedDB === "undefined") {
         resolve(null);
         return;
       }
       const request = indexedDB.open(this.databaseName, DATABASE_VERSION);
+      let blocked = false;
       request.onupgradeneeded = (event) => {
         if (!request.result.objectStoreNames.contains(STORE_NAME)) {
           request.result.createObjectStore(STORE_NAME, { keyPath: "key" });
@@ -168,11 +170,29 @@ export class IndexedDbTikzCache implements TikzPersistentCache {
           request.result.createObjectStore(META_STORE_NAME, { keyPath: "key" });
         }
       };
-      request.onsuccess = () => resolve(request.result);
+      request.onsuccess = () => {
+        const database = request.result;
+        // A blocked upgrade may succeed long after its caller fell back to
+        // memory. Do not leak that connection or hold up future upgrades.
+        if (blocked || this.databasePromise !== opening) {
+          database.close();
+          resolve(null);
+          return;
+        }
+        database.onversionchange = () => {
+          database.close();
+          if (this.databasePromise === opening) this.databasePromise = null;
+        };
+        resolve(database);
+      };
       request.onerror = () => resolve(null);
-      request.onblocked = () => resolve(null);
-    });
-    return this.databasePromise;
+      request.onblocked = () => {
+        blocked = true;
+        resolve(null);
+      };
+    }).catch(() => null);
+    this.databasePromise = opening;
+    return opening;
   }
 
   private writeRecord(

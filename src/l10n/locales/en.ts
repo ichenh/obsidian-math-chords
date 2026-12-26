@@ -220,6 +220,8 @@ export const en = {
   noticeNoDefaultsToMerge: "No new default shortcuts to merge.",
   noticeKeysAndCommandRequired: "Keys and command are required.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "Name, begin, and end are required.",
   noticeEnableEnvWrap: "Enable environment wrap in Math Chords settings.",
   noticeMoveOutOfInlineMath: "Move the caret out of inline math first.",

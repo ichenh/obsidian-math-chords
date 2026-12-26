@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "విలీనం చేయడానికి కొత్త డిఫాల్ట్ షార్ట్‌కట్‌లు లేవు.",
   noticeKeysAndCommandRequired: "కీలు మరియు కమాండ్ అవసరం.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "పేరు, ప్రారంభం మరియు ముగింపు అవసరం.",
   noticeEnableEnvWrap: "Math Chords సెట్టింగ్‌లలో ఎన్విరాన్‌మెంట్ ర్యాప్‌ను ప్రారంభించండి.",
   noticeMoveOutOfInlineMath: "ముందుగా ఇన్‌లైన్ గణితం నుండి క్యారెట్‌ను తరలించండి.",

@@ -37,7 +37,6 @@ export class TikzPreviewSurface {
   private renderGeneration = 0;
   private source = "";
   private request: TikzRenderRequest | null = null;
-  private locale = "";
   private renderPending = false;
   private renderFailed = false;
   private latestArtifact: TikzRenderArtifact | null = null;
@@ -64,18 +63,16 @@ export class TikzPreviewSurface {
       source,
       backend: this.options.getBackend(),
       theme: this.options.getTheme(),
-      fontSignature: tikzFontSignature(fonts),
+      // Native TeX chooses a regional font for Han text using this locale.
+      fontSignature: `${tikzFontSignature(fonts)}\0${this.options.getLocale()}`,
     };
-    const locale = this.options.getLocale();
     if (
       this.request?.source === request.source &&
       this.request.backend === request.backend &&
       this.request.theme === request.theme &&
-      this.request.fontSignature === request.fontSignature &&
-      this.locale === locale
+      this.request.fontSignature === request.fontSignature
     ) return;
     this.request = request;
-    this.locale = locale;
     this.subscription?.cancel();
     this.subscription = null;
     const generation = ++this.renderGeneration;

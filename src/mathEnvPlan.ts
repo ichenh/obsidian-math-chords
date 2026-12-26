@@ -45,7 +45,7 @@ export function planMathEnvironmentWrap(
     content = document.slice(bounds.from, bounds.to);
   }
 
-  const lineBreak = content.includes("\r\n") ? "\r\n" : "\n";
+  const lineBreak = document.includes("\r\n") ? "\r\n" : "\n";
   const core = stripOneWrapperLineBreak(content);
   const beforeCore = `$$${lineBreak}${environment.begin}${lineBreak}`;
   const text = `${beforeCore}${core}${lineBreak}${environment.end}${lineBreak}$$`;

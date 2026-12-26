@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "Keine neuen Standardkurzbefehle zum Zusammenführen.",
   noticeKeysAndCommandRequired: "Tasten und Befehl sind erforderlich.",
   noticeInvalidKeySequence: "Gib eine vollständige Tastenfolge ein; jeder Akkord benötigt genau eine Taste, die keine Modifikatortaste ist.",
+  noticeShortcutInUse: "Diese Tastenfolge ist bereits belegt. Bearbeite den vorhandenen Kurzbefehl oder wähle andere Tasten.",
+  noticeShortcutsChanged: "Die Kurzbefehle sind nicht mehr aktuell. Prüfe shortcuts.yaml und lade die Datei vor dem Speichern neu.",
   noticeEnvFieldsRequired: "Name, Anfang und Ende sind erforderlich.",
   noticeEnableEnvWrap: "Umgebungsumschluss in Math Chords-Einstellungen aktivieren.",
   noticeMoveOutOfInlineMath: "Cursor zuerst aus Inline-Mathematik herausbewegen.",

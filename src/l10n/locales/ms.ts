@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "Tiada pintasan lalai baharu untuk digabungkan.",
   noticeKeysAndCommandRequired: "Kunci dan arahan diperlukan.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "Nama, permulaan dan akhir diperlukan.",
   noticeEnableEnvWrap: "Dayakan balut persekitaran dalam tetapan Math Chords.",
   noticeMoveOutOfInlineMath: "Alihkan karet keluar daripada matematik sebaris dahulu.",

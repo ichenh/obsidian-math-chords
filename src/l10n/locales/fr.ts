@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "Aucun nouveau raccourci par défaut à fusionner.",
   noticeKeysAndCommandRequired: "Les touches et la commande sont obligatoires.",
   noticeInvalidKeySequence: "Saisissez une séquence complète ; chaque accord doit contenir exactement une touche autre qu’un modificateur.",
+  noticeShortcutInUse: "Cette séquence est déjà utilisée. Modifiez le raccourci existant ou choisissez d’autres touches.",
+  noticeShortcutsChanged: "La liste des raccourcis n’est plus à jour. Vérifiez et rechargez shortcuts.yaml avant d’enregistrer.",
   noticeEnvFieldsRequired: "Le nom, le début et la fin sont obligatoires.",
   noticeEnableEnvWrap: "Activez l'encapsulation d'environnement dans les paramètres Math Chords.",
   noticeMoveOutOfInlineMath: "Déplacez d'abord le curseur hors des maths inline.",

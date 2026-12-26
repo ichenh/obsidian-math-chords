@@ -40,6 +40,12 @@ describe("findMathRegionAt", () => {
     expect(region?.kind).toBe("display");
   });
 
+  it("does not use a currency amount as the start of a later inline formula", () => {
+    const doc = "Cost $5 per item, then $2x+1$.";
+    expect(findMathRegionAt(doc, doc.indexOf("5"))).toBeNull();
+    expect(findMathRegionAt(doc, doc.indexOf("x"))?.from).toBe(doc.indexOf("$2x"));
+  });
+
   it("returns null in plain text after closed inline math", () => {
     expect(findMathRegionAt("$x$ tail", 7)).toBeNull();
   });
@@ -79,6 +85,7 @@ describe("findEmptyInlinePlaceholderAtForEdit", () => {
     expect(findEmptyInlinePlaceholderAtForEdit(display, 1)).toBeNull();
     expect(findEmptyInlinePlaceholderAtForEdit(display, 5)).toBeNull();
     expect(findEmptyInlinePlaceholderAtForEdit("`$$`", 2)).toBeNull();
+    expect(findEmptyInlinePlaceholderAtForEdit("\\$$", 2)).toBeNull();
   });
 });
 
@@ -104,6 +111,12 @@ describe("shouldAutoWrapSnippet", () => {
   it("does not wrap when inline math is unclosed before the cursor", () => {
     expect(shouldAutoWrapSnippet("$x+y", 4, 4)).toBe(false);
     expect(hasUnclosedInlineMathBefore("$x+y", 4)).toBe(true);
+  });
+
+  it("does not let a stray dollar on a previous line suppress wrapping", () => {
+    const doc = "Price: $5\nnext line";
+    expect(hasUnclosedInlineMathBefore(doc, doc.length)).toBe(false);
+    expect(shouldAutoWrapSnippet(doc, doc.length, doc.length)).toBe(true);
   });
 
   it("does not wrap when inserting immediately after inline math (avoids $$)", () => {

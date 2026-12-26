@@ -101,6 +101,23 @@ describe("LaTeX delimiter conversion", () => {
     expect(convert(input).text).toBe("~~~html\n<pre>\\(x\\)\n~~~\n$outside$");
   });
 
+  it("protects callout fences and stops unfinished ones at the end of the quote", () => {
+    const fenced = "> [!note]\r\n> ~~~tex\r\n> \\(hidden\\)\r\n> ~~~~\r\n";
+    expect(convert(fenced + "> \\(visible\\)").text).toBe(fenced + "> $visible$");
+    const unfinished = "> > ~~~\n> > \\(hidden\\)\n";
+    expect(convert(unfinished + "> \\(visible\\)").text).toBe(unfinished + "> $visible$");
+  });
+
+  it("protects fences opened by list markers without hiding the following paragraph", () => {
+    for (const marker of ["- ", "10. ", "1) ", "* "]) {
+      const indent = " ".repeat(marker.length);
+      const body = marker + "~~~latex\n" + indent + "\\(x\\)\n";
+      const closed = body + indent + "~~~\n";
+      expect(convert(closed + "\\(visible\\)").text).toBe(closed + "$visible$");
+      expect(convert(body + "\\(visible\\)").text).toBe(body + "$visible$");
+    }
+  });
+
   it("ignores code-tag text inside HTML comments", () => {
     const input = "<!-- <pre> \\(comment\\) --> \\(outside\\)";
     expect(convert(input).text).toBe("<!-- <pre> \\(comment\\) --> $outside$");
@@ -126,6 +143,31 @@ describe("LaTeX delimiter conversion", () => {
     expect(convert(input).text).toBe("`<!--` $outside$");
   });
 
+  it("protects the entire comment even when it contains Markdown code", () => {
+    for (const code of ["`example`", "\n~~~\nexample\n~~~\n"]) {
+      const comment = "<!-- " + code + " \\(hidden\\) -->";
+      expect(convert(comment + " \\(visible\\)").text).toBe(comment + " $visible$");
+      expect(convertPastedLatexDelimiters(comment, "\\[x\\]", comment.length - 3, comment.length - 3))
+        .toBeNull();
+    }
+  });
+
+  it("ignores fence markers inside frontmatter", () => {
+    const yaml = "---\nexample: |\n  ~~~\n---\n";
+    expect(convert(yaml + "\\(ok\\)").text).toBe(yaml + "$ok$");
+  });
+
+  it("does not let currency before real math hide intervening LaTeX", () => {
+    const input = "Price $5 for \\(x\\) and $y$.";
+    expect(convert(input).text).toBe("Price $5 for $x$ and $y$.");
+  });
+
+  it("preserves delimiter-like text inside a converted formula", () => {
+    const result = convert("\\[a + \\(x\\)\\] and \\(y\\)");
+    expect(result.text).toBe("$$a + \\(x\\)$$ and $y$");
+    expect([result.displayCount, result.inlineCount]).toEqual([1, 1]);
+  });
+
   it("converts every non-empty selection in one combined result", () => {
     const input = "\\(first\\) middle \\[second\\]";
     const secondFrom = input.indexOf("\\[");
@@ -148,6 +190,16 @@ describe("LaTeX delimiter conversion", () => {
     expect(applyDelimiterChanges(input, result.changes)).toBe("before $x$ after");
     expect(result.inlineCount).toBe(1);
     expect(result.displayCount).toBe(0);
+  });
+
+  it("never matches two different openers to a single closing delimiter", () => {
+    const input = "\\(unmatched \\(x\\)";
+    const result = findLatexDelimiterConversionsInRanges(input, [
+      { from: 0, to: input.length },
+      { from: input.length, to: input.lastIndexOf("\\(") },
+    ]);
+    expect(applyDelimiterChanges(input, result.changes)).toBe("\\(unmatched $x$");
+    expect(result.inlineCount).toBe(1);
   });
 
   it("does not join adjacent selections into a complete delimiter pair", () => {

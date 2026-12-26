@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "Nessuna nuova scorciatoia predefinita da unire.",
   noticeKeysAndCommandRequired: "Tasti e comando sono obbligatori.",
   noticeInvalidKeySequence: "Inserisci una sequenza completa; ogni combinazione deve contenere esattamente un tasto non modificatore.",
+  noticeShortcutInUse: "Questa sequenza è già in uso. Modifica la scorciatoia esistente o scegli altri tasti.",
+  noticeShortcutsChanged: "Le scorciatoie non sono aggiornate. Controlla e ricarica shortcuts.yaml prima di salvare.",
   noticeEnvFieldsRequired: "Nome, inizio e fine sono obbligatori.",
   noticeEnableEnvWrap: "Abilita l'avvolgimento ambiente nelle impostazioni Math Chords.",
   noticeMoveOutOfInlineMath: "Sposta prima il cursore fuori dalla matematica inline.",

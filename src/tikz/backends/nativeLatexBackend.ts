@@ -62,7 +62,11 @@ export class NativeLatexBackend implements TikzRenderBackend {
     if (!Platform.isDesktop) {
       throw new Error("The native LaTeX backend is available on desktop only.");
     }
-    if (new TextEncoder().encode(source).byteLength > MAX_NATIVE_SOURCE_BYTES) {
+    signal?.throwIfAborted();
+    if (
+      source.length > MAX_NATIVE_SOURCE_BYTES ||
+      new TextEncoder().encode(source).byteLength > MAX_NATIVE_SOURCE_BYTES
+    ) {
       throw new Error("The TikZ source exceeds the 256 KiB native-render limit.");
     }
     const fs = getDesktopFileSystem();
@@ -77,7 +81,6 @@ export class NativeLatexBackend implements TikzRenderBackend {
       path.join(tempDirectory, "math-chords-tikz-"),
     );
     const cacheDir = path.join(tempDirectory, "math-chords-tex-cache");
-    await fs.mkdir(cacheDir, { recursive: true });
     const resolvedTemp = path.resolve(tempDirectory);
     const resolvedWorkDir = path.resolve(workDir);
 
@@ -91,6 +94,7 @@ export class NativeLatexBackend implements TikzRenderBackend {
     }
 
     try {
+      await fs.mkdir(cacheDir, { recursive: true });
       const texPath = path.join(workDir, "main.tex");
       await fs.writeFile(
         texPath,
@@ -351,6 +355,7 @@ async function runProcess(
   if (!Platform.isDesktop) {
     throw new Error("Native process execution is available on desktop only.");
   }
+  signal?.throwIfAborted();
   const childProcess = getDesktopChildProcess();
   const nodeProcess = getDesktopProcess();
   return new Promise((resolve, reject) => {

@@ -5,6 +5,10 @@ interface CacheEntry {
   size: number;
 }
 
+export function tikzArtifactBytes(artifact: TikzRenderArtifact): number {
+  return artifact.bytes.byteLength + (artifact.exportPdfBytes?.byteLength ?? 0);
+}
+
 export class TikzRenderCache {
   private readonly entries = new Map<string, CacheEntry>();
   private totalBytes = 0;
@@ -29,7 +33,7 @@ export class TikzRenderCache {
       this.entries.delete(key);
     }
 
-    const size = artifact.bytes.byteLength;
+    const size = tikzArtifactBytes(artifact);
     if (size > this.maxBytes) return;
 
     this.entries.set(key, { artifact, size });

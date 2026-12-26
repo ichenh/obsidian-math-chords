@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "ምንም አዲስ የሚዋሃዱ ነባሪ አቋራጮች የሉም።",
   noticeKeysAndCommandRequired: "ቁልፎች እና ትእዛዝ ያስፈልጋል.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "ስም፣ መጀመሪያ እና መጨረሻ ያስፈልጋል።",
   noticeEnableEnvWrap: "የአካባቢ መጠቅለያን በMath Chords ቅንብሮች ውስጥ አንቃ።",
   noticeMoveOutOfInlineMath: "መጀመሪያ እንክብካቤውን ከውስጥ መስመር ሒሳብ ያንቀሳቅሱት።",

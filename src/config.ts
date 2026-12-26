@@ -1,5 +1,6 @@
 import { parseYaml, stringifyYaml } from "obsidian";
-import { isValidKeySequence, parseKeysField } from "./keys";
+import { isValidKeySequence } from "./keys";
+import { shortcutStorageKey as shortcutSequenceKey } from "./trie";
 import { DEFAULT_SHORTCUTS } from "./defaults";
 import { normalizeCommand } from "./inputValidation";
 import type { Shortcut } from "./types";
@@ -9,9 +10,7 @@ export interface LoadShortcutsResult {
   mergedCount: number;
 }
 
-export function shortcutSequenceKey(shortcut: Shortcut): string {
-  return parseKeysField(shortcut.keys).join(" ");
-}
+export { shortcutSequenceKey };
 
 /** Keep existing entries; append defaults whose key sequence is not yet present. */
 export function mergeShortcuts(

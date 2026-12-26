@@ -1,4 +1,5 @@
 export type TikzCompatibilityFeature =
+  | "source-size"
   | "macro-definition"
   | "pgf-math"
   | "parametric-plot"
@@ -24,7 +25,17 @@ const PATH_STYLE_RE =
 const SUPPORTED_NODE_FONT_RE =
   /^font\s*=\s*(?:\\(?:bfseries|mdseries|itshape|upshape|tiny|scriptsize|small|normalsize|large|Large)\s*)+$/;
 
+// Match the worker and Rust limits before analyzing syntax on the UI thread.
+const MAX_WASM_SOURCE_BYTES = 64 * 1024;
+
 export function analyzeTikzCapabilities(source: string): TikzCapabilityAnalysis {
+  if (
+    source.length > MAX_WASM_SOURCE_BYTES ||
+    (source.length * 3 > MAX_WASM_SOURCE_BYTES &&
+      new TextEncoder().encode(source).byteLength > MAX_WASM_SOURCE_BYTES)
+  ) {
+    return { tier: "compatibility", features: ["source-size"] };
+  }
   const content = stripTikzComments(source);
   const features = new Set<TikzCompatibilityFeature>();
   const supportedNodeStyles = supportedBasicNodeStyles(content);

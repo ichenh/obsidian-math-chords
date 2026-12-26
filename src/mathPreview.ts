@@ -97,7 +97,7 @@ function nodeAsElement(node: Node | null): HTMLElement | null {
 
 function findRenderedMathRect(view: EditorView): DOMRect | null {
   const selection = view.dom.ownerDocument.getSelection();
-  if (!selection?.anchorNode) return null;
+  if (!selection?.anchorNode || !view.dom.contains(selection.anchorNode)) return null;
 
   let element = nodeAsElement(selection.anchorNode);
 
@@ -111,11 +111,10 @@ function findRenderedMathRect(view: EditorView): DOMRect | null {
     }
 
     if (element.classList.contains("cm-line")) {
-      const mjx = element.querySelector(".mjx-container");
-      if (mjx?.instanceOf(HTMLElement)) return mjx.getBoundingClientRect();
-
+      // Other rendered formulas can share this line. Anchor on the active
+      // source delimiters only when they unambiguously form a single pair.
       const delimiters = element.querySelectorAll(".cm-formatting-math");
-      if (delimiters.length >= 2) {
+      if (delimiters.length === 2) {
         const merged = mergeClientRects([
           delimiters[0].getBoundingClientRect(),
           delimiters[delimiters.length - 1].getBoundingClientRect(),
@@ -149,7 +148,6 @@ function getInlineMathAnchorRect(
   const livePreview = isLivePreview(view);
 
   const domRange = getDomRangeRect(view, region.from, region.to);
-  const coords = getCoordsRect(view, region.from, region.to);
 
   if (livePreview) {
     const rendered = findRenderedMathRect(view);
@@ -165,6 +163,7 @@ function getInlineMathAnchorRect(
   }
 
   if (domRange) return domRange;
+  const coords = getCoordsRect(view, region.from, region.to);
   if (coords) return coords;
 
   const caret = getCaretRect(view);
@@ -351,7 +350,7 @@ class InlinePreviewLayer {
   }
 
   private isMathVisible(): boolean {
-    const mjx = this.body.querySelector(".mjx-container");
+    const mjx = this.body.querySelector("mjx-container, .mjx-container, .MathJax");
     if (!mjx?.instanceOf(HTMLElement)) return false;
     const rect = mjx.getBoundingClientRect();
     return rect.width > 0 || rect.height > 0;

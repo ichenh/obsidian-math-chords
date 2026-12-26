@@ -5,20 +5,66 @@ export interface TextRange {
 
 /** Markdown regions where textual math transformations must not run. */
 export function findNonMathProtectedRanges(markdown: string): TextRange[] {
-  let ranges: TextRange[] = [];
   const frontmatter = findFrontmatter(markdown);
-  if (frontmatter) ranges.push(frontmatter);
-  ranges.push(...findFencedCodeBlocks(markdown));
-  ranges = mergeRanges(ranges);
+  const blocks = findFencedCodeBlocks(markdown, frontmatter?.to ?? 0);
+  if (frontmatter) blocks.unshift(frontmatter);
+  return mergeRanges(blocks.concat(findInlineCodeAndHtml(markdown, blocks)));
+}
 
-  ranges.push(...findInlineCode(markdown, ranges));
-  ranges = mergeRanges(ranges);
+interface OpenFence {
+  from: number;
+  depth: number;
+  indent: number;
+  marker: string;
+  info: string;
+  fenceIndent: number;
+  contentFrom: number;
+}
 
-  ranges.push(...findHtmlComments(markdown, ranges));
-  ranges = mergeRanges(ranges);
+interface ClosedFence extends OpenFence, TextRange {
+  contentTo: number;
+}
 
-  ranges.push(...findHtmlCodeBlocks(markdown, ranges));
-  return mergeRanges(ranges);
+/** Closed fences of the requested language, outside YAML and HTML containers. */
+export function findRenderableCodeFences(
+  markdown: string,
+  language: string,
+): Array<TextRange & { source: string }> {
+  const frontmatter = findFrontmatter(markdown);
+  const closed: ClosedFence[] = [];
+  const blocks = findFencedCodeBlocks(markdown, frontmatter?.to ?? 0, closed);
+  if (!closed.length) return [];
+  if (frontmatter) blocks.unshift(frontmatter);
+  const hidden = markdown.includes("<") ? findInlineCodeAndHtml(markdown, blocks) : [];
+  const target = language.toLowerCase();
+  const matches: Array<TextRange & { source: string }> = [];
+  let index = 0;
+  for (const fence of closed) {
+    if (fence.info.trim().split(/[ \t]/, 1)[0].toLowerCase() !== target) continue;
+    while (index < hidden.length && hidden[index].to <= fence.from) index += 1;
+    if (index < hidden.length && hidden[index].from <= fence.from) continue;
+    matches.push({ from: fence.from, to: fence.to, source: fenceSource(markdown, fence) });
+  }
+  return matches;
+}
+
+function fenceSource(markdown: string, fence: ClosedFence): string {
+  const content = markdown.slice(fence.contentFrom, fence.contentTo).replace(/\r?\n$/, "");
+  const indent = fence.indent + fence.fenceIndent;
+  if (!fence.depth && !indent) return content;
+  const quote = / {0,3}>[ \t]?/y;
+  // Strip only the Markdown container prefix. Preserve any additional
+  // indentation and literal '>' characters belonging to the source.
+  return content.replace(/^[^\r\n]*/gm, (line) => {
+    let start = 0;
+    quote.lastIndex = 0;
+    for (let depth = 0; depth < fence.depth && quote.test(line); depth++) {
+      start = quote.lastIndex;
+    }
+    const limit = start + indent;
+    while (start < limit && line[start] === " ") start++;
+    return line.slice(start);
+  });
 }
 
 export function editableRanges(
@@ -64,87 +110,126 @@ function findFrontmatter(markdown: string): TextRange | null {
   return { from: 0, to: match ? match.index + match[0].length : markdown.length };
 }
 
-function findFencedCodeBlocks(markdown: string): TextRange[] {
+/** Whole fenced blocks, including the closing newline or the end of an open block. */
+function findFencedCodeBlocks(
+  markdown: string,
+  from: number,
+  closed?: ClosedFence[],
+): TextRange[] {
   const ranges: TextRange[] = [];
-  const opener = /^ {0,3}(`{3,}|~{3,})[^\r\n]*(?:\r?\n|$)/gm;
-  let match: RegExpExecArray | null;
+  let open: OpenFence | null = null;
+  const quote = / {0,3}>[ \t]?/y;
+  const listItem = / {0,3}(?:[-*+]|[0-9]{1,9}[.)])[ \t]{1,4}/y;
+  let cursor = from;
+  while (cursor < markdown.length) {
+    const lineStart = cursor;
+    const newline = markdown.indexOf("\n", cursor);
+    cursor = newline < 0 ? markdown.length : newline + 1;
 
-  while ((match = opener.exec(markdown)) !== null) {
-    const marker = match[1][0];
-    const minimumLength = match[1].length;
-    if (marker === "`") {
-      const markerAt = match[0].indexOf(match[1]);
-      const info = match[0].slice(markerAt + minimumLength).replace(/[\r\n]+$/, "");
-      if (info.includes("`")) continue;
+    let depth = 0;
+    let contentStart = lineStart;
+    quote.lastIndex = lineStart;
+    while (quote.test(markdown)) {
+      depth += 1;
+      contentStart = quote.lastIndex;
     }
-    const closer = new RegExp(
-      `^ {0,3}${escapeRegExp(marker)}{${minimumLength},}[\\t ]*(?:\\r?\\n|$)`,
-      "gm",
-    );
-    closer.lastIndex = opener.lastIndex;
-    const closeMatch = closer.exec(markdown);
-    const to = closeMatch ? closeMatch.index + closeMatch[0].length : markdown.length;
-    ranges.push({ from: match.index, to });
-    opener.lastIndex = to;
-  }
 
+    const line = markdown.slice(contentStart, cursor);
+    // Leaving a blockquote or a list item closes its unfinished fence.
+    if (open && (depth < open.depth || (
+      depth === open.depth && open.indent > 0 &&
+      line.trim() && !line.startsWith(" ".repeat(open.indent))
+    ))) {
+      ranges.push({ from: open.from, to: lineStart });
+      open = null;
+    }
+    if (open && depth !== open.depth) continue;
+
+    let indent: number = open?.indent ?? 0;
+    if (!open) {
+      listItem.lastIndex = 0;
+      while (listItem.test(line)) indent = listItem.lastIndex;
+    }
+    const match = /^( {0,3})(`{3,}|~{3,})([^\r\n]*)/.exec(line.slice(indent));
+    if (!match) continue;
+    const [, padding, marker, info] = match;
+    if (!open) {
+      if (marker[0] === "`" && info.includes("`")) continue;
+      open = {
+        from: lineStart, depth, indent, marker, info,
+        fenceIndent: padding.length, contentFrom: cursor,
+      };
+    } else if (marker.startsWith(open.marker) && /^[\t ]*$/.test(info)) {
+      ranges.push({ from: open.from, to: cursor });
+      closed?.push({ ...open, contentTo: lineStart, to: cursor });
+      open = null;
+    }
+  }
+  if (open) ranges.push({ from: open.from, to: markdown.length });
   return ranges;
 }
 
-function findHtmlComments(markdown: string, excluded: TextRange[]): TextRange[] {
-  const ranges: TextRange[] = [];
-  for (const chunk of editableRanges(markdown.length, excluded)) {
-    let cursor = chunk.from;
-    while ((cursor = markdown.indexOf("<!--", cursor)) >= 0 && cursor < chunk.to) {
-      const closeAt = markdown.indexOf("-->", cursor + 4);
-      const to = closeAt >= 0 && closeAt + 3 <= chunk.to ? closeAt + 3 : chunk.to;
-      ranges.push({ from: cursor, to });
-      cursor = to;
+/**
+ * Index equal-length backtick runs so unmatched openers never rescan a chunk.
+ * A run in a comment cannot start a code span, but may close one that opened
+ * before the apparent comment. Resolve that precedence in source order below.
+ */
+function indexCodeSpanEnds(markdown: string, blocks: TextRange[]): Map<number, number> {
+  const ends = new Map<number, number>();
+  for (const chunk of editableRanges(markdown.length, blocks)) {
+    const content = markdown.slice(chunk.from, chunk.to);
+    const runs = /`+/g;
+    const previous = new Map<number, number>();
+    let match: RegExpExecArray | null;
+    while ((match = runs.exec(content)) !== null) {
+      const length = match[0].length;
+      const at = chunk.from + match.index;
+      const opener = previous.get(length);
+      if (opener !== undefined) ends.set(opener, at + length);
+      previous.set(length, at);
     }
   }
-  return ranges;
+  return ends;
 }
 
-function findHtmlCodeBlocks(markdown: string, excluded: TextRange[]): TextRange[] {
+function findInlineCodeAndHtml(markdown: string, blocks: TextRange[]): TextRange[] {
   const ranges: TextRange[] = [];
+  const spanEnds = indexCodeSpanEnds(markdown, blocks);
   const stack: Array<"pre" | "code"> = [];
   let blockStart = -1;
-  let cursor = 0;
-  let excludedIndex = 0;
-
-  while (cursor < markdown.length) {
+  let blockIndex = 0;
+  const tokens = /<|`+/g;
+  let match: RegExpExecArray | null;
+  while ((match = tokens.exec(markdown)) !== null) {
+    const openAt = match.index;
     if (stack.length === 0) {
-      while (excludedIndex < excluded.length && excluded[excludedIndex].to <= cursor) {
-        excludedIndex += 1;
-      }
-      const blocked = excluded[excludedIndex];
-      if (blocked && cursor >= blocked.from) {
-        cursor = blocked.to;
-        continue;
-      }
-    }
-
-    const openAt = markdown.indexOf("<", cursor);
-    if (openAt < 0) break;
-    if (stack.length === 0) {
-      const blocked = excluded[excludedIndex];
+      while (blockIndex < blocks.length && blocks[blockIndex].to <= openAt) blockIndex += 1;
+      const blocked = blocks[blockIndex];
       if (blocked && openAt >= blocked.from) {
-        cursor = blocked.to;
+        tokens.lastIndex = blocked.to;
+        continue;
+      }
+
+      const end = spanEnds.get(openAt);
+      if (end !== undefined && !isEscaped(markdown, openAt)) {
+        ranges.push({ from: openAt, to: end });
+        tokens.lastIndex = end;
         continue;
       }
     }
 
+    if (markdown[openAt] !== "<") continue;
     if (markdown.startsWith("<!--", openAt)) {
       const commentEnd = markdown.indexOf("-->", openAt + 4);
-      cursor = commentEnd >= 0 ? commentEnd + 3 : markdown.length;
+      const to = commentEnd >= 0 ? commentEnd + 3 : markdown.length;
+      if (stack.length === 0) ranges.push({ from: openAt, to });
+      tokens.lastIndex = to;
       continue;
     }
 
     const tag = parseCodeTag(markdown, openAt);
-    if (!tag) {
-      cursor = openAt + 1;
-      continue;
-    }
+    if (!tag) continue;
+    tokens.lastIndex = tag.to;
 
     if (!tag.closing && !tag.selfClosing) {
       if (stack.length === 0) blockStart = openAt;
@@ -156,7 +241,6 @@ function findHtmlCodeBlocks(markdown: string, excluded: TextRange[]): TextRange[
         blockStart = -1;
       }
     }
-    cursor = tag.to;
   }
 
   if (stack.length > 0 && blockStart >= 0) {
@@ -169,8 +253,14 @@ function parseCodeTag(
   text: string,
   from: number,
 ): { name: "pre" | "code"; closing: boolean; selfClosing: boolean; to: number } | null {
+  // Reject ordinary less-than signs before scanning quoted tag attributes.
+  const prefix = /<\s*(?:(\/)\s*)?(pre|code)(?=[\s/>])/iy;
+  prefix.lastIndex = from;
+  const match = prefix.exec(text);
+  if (!match) return null;
+
   let quote: "\"" | "'" | null = null;
-  let end = from + 1;
+  let end = prefix.lastIndex;
   for (; end < text.length; end += 1) {
     const character = text[end];
     if (quote) {
@@ -181,13 +271,12 @@ function parseCodeTag(
       quote = character;
       continue;
     }
+    if (character === "<") return null;
     if (character === ">") break;
   }
   if (end >= text.length) return null;
 
   const body = text.slice(from + 1, end);
-  const match = /^\s*(\/)?\s*(pre|code)\b/i.exec(body);
-  if (!match) return null;
   return {
     name: match[2].toLowerCase() as "pre" | "code",
     closing: Boolean(match[1]),
@@ -196,39 +285,11 @@ function parseCodeTag(
   };
 }
 
-function findInlineCode(markdown: string, protectedRanges: TextRange[]): TextRange[] {
-  const ranges: TextRange[] = [];
-  for (const chunk of editableRanges(markdown.length, protectedRanges)) {
-    let cursor = chunk.from;
-    while (cursor < chunk.to) {
-      const openAt = markdown.indexOf("`", cursor);
-      if (openAt < 0 || openAt >= chunk.to) break;
-      const runLength = countRun(markdown, openAt, "`");
-      let closeAt = openAt + runLength;
-
-      while ((closeAt = markdown.indexOf("`".repeat(runLength), closeAt)) >= 0) {
-        if (closeAt + runLength > chunk.to) break;
-        if (markdown[closeAt - 1] !== "`" && markdown[closeAt + runLength] !== "`") {
-          ranges.push({ from: openAt, to: closeAt + runLength });
-          cursor = closeAt + runLength;
-          break;
-        }
-        closeAt += runLength;
-      }
-      if (closeAt < 0 || closeAt >= chunk.to) cursor = openAt + runLength;
-    }
-  }
-  return ranges;
-}
-
-function countRun(text: string, from: number, character: string): number {
-  let to = from;
-  while (text[to] === character) to += 1;
-  return to - from;
-}
-
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** A Markdown or TeX delimiter is escaped by an odd run of preceding backslashes. */
+export function isEscaped(text: string, index: number): boolean {
+  let slashes = 0;
+  for (let i = index - 1; i >= 0 && text[i] === "\\"; i -= 1) slashes += 1;
+  return slashes % 2 === 1;
 }
 
 function clamp(value: number, minimum: number, maximum: number): number {

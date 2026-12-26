@@ -9,7 +9,8 @@ export function expandSnippet(template: string, selection: string): ExpandedSnip
     return { text: template, anchor: length, head: length };
   }
 
-  const text = template.replace(PLACEHOLDER, selection);
+  // In a replacement string, sequences such as `$$` and `$&` have special meaning.
+  const text = template.replace(PLACEHOLDER, () => selection);
   return {
     text,
     anchor: markerIndex,

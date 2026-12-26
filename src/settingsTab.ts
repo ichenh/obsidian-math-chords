@@ -9,8 +9,8 @@ import {
   type SettingDefinition,
   type SettingDefinitionItem,
 } from "obsidian";
-import { runWithNotice } from "./errors";
-import { normalizeCommand, validateMathEnvironment } from "./inputValidation";
+import { logAndNotice, runWithNotice } from "./errors";
+import { validateMathEnvironment } from "./inputValidation";
 import { isValidKeySequence } from "./keys";
 import { t } from "./l10n/locale";
 import type ObsidianMathChordsPlugin from "./main";
@@ -32,7 +32,7 @@ import type {
   MathEnvironment,
   Shortcut,
 } from "./types";
-import { shortcutStorageKey } from "./trie";
+import { ShortcutConflict } from "./shortcutStore";
 import {
   appendFormulaTemplate,
   appendFormulaTemplateFolder,
@@ -609,14 +609,13 @@ export class ObsidianMathChordsSettingTab extends PluginSettingTab {
       )
       .addButton((button) =>
         button.setButtonText(t("mergeDefaultsButton")).onClick(async () => {
-          await runWithNotice(async () => {
+          await this.runShortcutChange(async () => {
             const count = await this.plugin.mergeDefaultShortcuts();
             new Notice(
               count > 0
                 ? t("noticeMergedDefaults", String(count))
                 : t("noticeNoDefaultsToMerge"),
             );
-            this.refreshSettingsView();
           }, t("noticeCouldNotMergeDefaults"));
         }),
       );
@@ -831,6 +830,30 @@ export class ObsidianMathChordsSettingTab extends PluginSettingTab {
     return bodyEl;
   }
 
+  private async runShortcutChange(
+    change: () => Promise<void>,
+    failureMessage = t("noticeCouldNotSaveYaml"),
+  ): Promise<boolean> {
+    try {
+      await change();
+    } catch (error) {
+      if (error instanceof ShortcutConflict) {
+        new Notice(t(error.reason === "duplicate" ? "noticeShortcutInUse" : "noticeShortcutsChanged"));
+      } else {
+        logAndNotice(failureMessage, error);
+      }
+      return false;
+    }
+    this.refreshSettingsView();
+    return true;
+  }
+
+  private openShortcutEditor(original: Shortcut | null): void {
+    new ShortcutEditorModal(this.app, original, (entry) =>
+      this.runShortcutChange(() => this.plugin.changeShortcut(original, entry)),
+    ).open();
+  }
+
   private renderShortcutManager(containerEl: HTMLElement): void {
     const managerBodyEl = this.renderCollapsibleManager(
       containerEl,
@@ -861,17 +884,7 @@ export class ObsidianMathChordsSettingTab extends PluginSettingTab {
         return button
           .setIcon("plus")
           .setTooltip(t("addButton"))
-          .onClick(() => {
-            new ShortcutEditorModal(this.app, null, (entry) => {
-              if (!entry) return;
-              void runWithNotice(async () => {
-                const next = new Map(this.plugin.shortcuts);
-                next.set(shortcutStorageKey(entry), entry);
-                await this.plugin.persistShortcuts(next);
-                this.refreshSettingsView();
-              }, t("noticeCouldNotSaveYaml"));
-            }).open();
-          });
+          .onClick(() => this.openShortcutEditor(null));
       });
     toolbar.settingEl.addClass("obsidian-math-chords-shortcut-toolbar");
 
@@ -885,9 +898,9 @@ export class ObsidianMathChordsSettingTab extends PluginSettingTab {
     });
     const previewRequests: ShortcutPreviewRequest[] = [];
 
-    const grouped = new Map<string, Array<[string, Shortcut]>>();
-    for (const item of this.plugin.shortcuts.entries()) {
-      const group = item[1].group?.trim() || t("ungroupedGroup");
+    const grouped = new Map<string, Shortcut[]>();
+    for (const item of this.plugin.shortcuts.values()) {
+      const group = item.group?.trim() || t("ungroupedGroup");
       const entries = grouped.get(group) ?? [];
       entries.push(item);
       grouped.set(group, entries);
@@ -943,7 +956,7 @@ export class ObsidianMathChordsSettingTab extends PluginSettingTab {
       listEl.toggleClass("is-hidden", collapsed && !this.search.trim());
 
       const rows: RenderedShortcut[] = [];
-      for (const [key, entry] of entries) {
+      for (const entry of entries) {
         const shortcutName = entry.name?.trim() || t("unnamedShortcut");
         const rowEl = listEl.createDiv({ cls: "obsidian-math-chords-shortcut-row" });
         rowEl.setAttr("role", "listitem");
@@ -976,16 +989,7 @@ export class ObsidianMathChordsSettingTab extends PluginSettingTab {
 
         const actionsEl = rowEl.createDiv({ cls: "obsidian-math-chords-row-actions" });
         createIconButton(actionsEl, "pencil", t("editButton"), () => {
-          new ShortcutEditorModal(this.app, entry, (updated) => {
-            if (!updated) return;
-            void runWithNotice(async () => {
-              const next = new Map(this.plugin.shortcuts);
-              if (key !== shortcutStorageKey(updated)) next.delete(key);
-              next.set(shortcutStorageKey(updated), updated);
-              await this.plugin.persistShortcuts(next);
-              this.refreshSettingsView();
-            }, t("noticeCouldNotSaveYaml"));
-          }).open();
+          this.openShortcutEditor(entry);
         });
         createIconButton(actionsEl, "trash-2", t("deleteButton"), () => {
           new ConfirmDeleteModal(
@@ -993,12 +997,7 @@ export class ObsidianMathChordsSettingTab extends PluginSettingTab {
             t("deleteShortcutHeading"),
             t("deleteShortcutDesc", entry.name?.trim() || entry.keys),
             () => {
-              void runWithNotice(async () => {
-                const next = new Map(this.plugin.shortcuts);
-                next.delete(key);
-                await this.plugin.persistShortcuts(next);
-                this.refreshSettingsView();
-              }, t("noticeCouldNotSaveYaml"));
+              void this.runShortcutChange(() => this.plugin.changeShortcut(entry, null));
             },
           ).open();
         }, true);
@@ -1832,10 +1831,10 @@ class ConfirmDeleteModal extends Modal {
 
 class ShortcutEditorModal extends Modal {
   private readonly initial: Shortcut | null;
-  private readonly onSave: (entry: Shortcut | null) => void;
+  private readonly onSave: (entry: Shortcut) => Promise<boolean>;
   private entry: Shortcut;
 
-  constructor(app: App, initial: Shortcut | null, onSave: (entry: Shortcut | null) => void) {
+  constructor(app: App, initial: Shortcut | null, onSave: (entry: Shortcut) => Promise<boolean>) {
     super(app);
     this.initial = initial;
     this.onSave = onSave;
@@ -1884,7 +1883,7 @@ class ShortcutEditorModal extends Modal {
         button
           .setButtonText(t("saveButton"))
           .setCta()
-          .onClick(() => {
+          .onClick(async () => {
             if (!this.entry.keys.trim() || !this.entry.command.trim()) {
               new Notice(t("noticeKeysAndCommandRequired"));
               return;
@@ -1893,9 +1892,9 @@ class ShortcutEditorModal extends Modal {
               new Notice(t("noticeInvalidKeySequence"));
               return;
             }
-            this.entry.command = normalizeCommand(this.entry.command);
-            this.onSave(this.entry);
-            this.close();
+            button.setDisabled(true);
+            if (await this.onSave(this.entry)) this.close();
+            else button.setDisabled(false);
           }),
       )
       .addButton((button) => button.setButtonText(t("cancelButton")).onClick(() => this.close()));

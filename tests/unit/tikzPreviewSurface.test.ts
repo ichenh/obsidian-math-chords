@@ -235,6 +235,7 @@ describe("TikZ preview surface", () => {
       surface.refresh();
 
       expect(request).toHaveBeenCalledTimes(2);
+      expect(request.mock.calls[1][1]).not.toEqual(request.mock.calls[0][1]);
       expect(cancellations[0]).toHaveBeenCalledOnce();
     },
   );

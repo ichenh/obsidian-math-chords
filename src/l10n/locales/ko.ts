@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "병합할 새 기본 단축키가 없습니다.",
   noticeKeysAndCommandRequired: "키와 명령은 필수입니다.",
   noticeInvalidKeySequence: "완전한 키 시퀀스를 입력하세요. 각 코드는 수정자 키가 아닌 키를 정확히 하나 포함해야 합니다.",
+  noticeShortcutInUse: "이미 사용 중인 키 조합입니다. 기존 단축키를 편집하거나 다른 키를 선택하세요.",
+  noticeShortcutsChanged: "단축키 목록이 최신 상태가 아닙니다. 저장하기 전에 shortcuts.yaml을 확인하고 다시 불러오세요.",
   noticeEnvFieldsRequired: "이름, 시작, 끝은 필수입니다.",
   noticeEnableEnvWrap: "Math Chords 설정에서 환경 래핑을 사용하세요.",
   noticeMoveOutOfInlineMath: "먼저 인라인 수식 밖으로 캐럿을 이동하세요.",

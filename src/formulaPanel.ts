@@ -687,7 +687,7 @@ export class FormulaPanelView extends ItemView {
 
     const renderedTemplateTree = renderFormulaTemplateTree(templatesEl, {
       app: this.app,
-      roots: this.plugin.settings.formulaPanelTemplates,
+      getRoots: () => this.plugin.settings.formulaPanelTemplates,
       sourcePath: this.app.workspace.getActiveFile()?.path ?? "",
       renderComponent: templateRenderComponent,
       onInsert: (template) => this.plugin.insertTemplateFromFormulaPanel(template),
@@ -699,7 +699,7 @@ export class FormulaPanelView extends ItemView {
         );
       },
     });
-    if (renderedTemplateTree.total === 0) {
+    if (this.plugin.settings.formulaPanelTemplates.length === 0) {
       templatesEl.createDiv({
         cls: "obsidian-math-chords-template-tree-empty",
         text: t("templateSectionEmptyHint"),
@@ -775,10 +775,10 @@ export class FormulaPanelView extends ItemView {
         group.countEl.setText(String(visible));
         visibleShortcutTotal += visible;
       }
-      const visibleTemplateTotal = renderedTemplateTree.applyFilter(this.search);
-      const visibleTotal = visibleShortcutTotal + visibleTemplateTotal;
+      const { visibleTemplates, hasMatches } = renderedTemplateTree.applyFilter(this.search);
+      const visibleTotal = visibleShortcutTotal + visibleTemplates;
       shortcutSectionEl?.toggleClass("is-hidden", searching && visibleShortcutTotal === 0);
-      templateSectionEl?.toggleClass("is-hidden", searching && visibleTemplateTotal === 0);
+      templateSectionEl?.toggleClass("is-hidden", searching && !hasMatches);
       const shortcutBody = sectionBodies.get("shortcuts");
       const templateBody = sectionBodies.get("templates");
       shortcutBody?.toggleClass(
@@ -793,7 +793,7 @@ export class FormulaPanelView extends ItemView {
         this.plugin.settings.mathEnvironments.length +
         renderedTemplateTree.total;
       summaryEl.setText(t("formulaPanelItemCount", String(visibleTotal), String(total)));
-      emptyEl.toggleClass("is-hidden", visibleTotal !== 0);
+      emptyEl.toggleClass("is-hidden", visibleShortcutTotal !== 0 || hasMatches);
     };
 
     searchEl.addEventListener("input", applyFilter);

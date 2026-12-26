@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "マージする新しい既定ショートカットはありません。",
   noticeKeysAndCommandRequired: "キーとコマンドは必須です。",
   noticeInvalidKeySequence: "完全なキーシーケンスを入力してください。各コードには修飾キー以外のキーが正確に1つ必要です。",
+  noticeShortcutInUse: "このキーの組み合わせは使用中です。既存のショートカットを編集するか、別のキーを選んでください。",
+  noticeShortcutsChanged: "ショートカットの一覧が最新ではありません。保存する前に shortcuts.yaml を確認し、再読み込みしてください。",
   noticeEnvFieldsRequired: "名前、開始、終了は必須です。",
   noticeEnableEnvWrap: "Math Chords 設定で環境ラップを有効にしてください。",
   noticeMoveOutOfInlineMath: "先にインライン数式からキャレットを移動してください。",

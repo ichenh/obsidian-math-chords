@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "Sem novos atalhos predefinidos para fundir.",
   noticeKeysAndCommandRequired: "Teclas e comando são obrigatórios.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "Nome, início e fim são obrigatórios.",
   noticeEnableEnvWrap: "Active o envolvimento de ambiente nas definições do Math Chords.",
   noticeMoveOutOfInlineMath: "Mova o cursor para fora da matemática inline primeiro.",

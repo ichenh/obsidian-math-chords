@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "Không có phím tắt mặc định mới để gộp.",
   noticeKeysAndCommandRequired: "Phím và lệnh là bắt buộc.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "Tên, bắt đầu và kết thúc là bắt buộc.",
   noticeEnableEnvWrap: "Bật bọc môi trường trong cài đặt Math Chords.",
   noticeMoveOutOfInlineMath: "Di chuyển con trỏ ra khỏi công thức inline trước.",

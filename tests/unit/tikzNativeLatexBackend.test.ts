@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   execFile: vi.fn<DesktopChildProcess["execFile"]>(),
   access: vi.fn(async () => undefined),
   readFile: vi.fn<(file: string) => Promise<Uint8Array>>(),
+  mkdir: vi.fn(async () => undefined),
   rm: vi.fn(async () => undefined),
 }));
 
@@ -23,7 +24,7 @@ vi.mock("../../src/tikz/desktopNode", () => ({
   getDesktopFileSystem: () => ({
     access: mocks.access, readFile: mocks.readFile, rm: mocks.rm,
     mkdtemp: async () => "C:\\Temp\\math-chords-tikz-sample",
-    mkdir: async () => undefined, writeFile: async () => undefined,
+    mkdir: mocks.mkdir, writeFile: async () => undefined,
     stat: async () => ({ size: 100, isFile: () => true }),
   }),
 }));
@@ -32,6 +33,19 @@ describe("native PDF vector fallback", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.access.mockResolvedValue(undefined);
+  });
+
+  it("cleans up its working directory if preparing the font cache fails", async () => {
+    mocks.mkdir.mockRejectedValueOnce(new Error("cache unavailable"));
+    const backend = new NativeLatexBackend({
+      engine: { kind: "xelatex", executablePath: "C:\\texlive\\bin\\xelatex.exe" },
+      getFonts: () => EMPTY_TIKZ_FONT_PREFERENCES, getLocale: () => "en",
+    });
+    await expect(backend.render("source")).rejects.toThrow("cache unavailable");
+    expect(mocks.execFile).not.toHaveBeenCalled();
+    expect(mocks.rm).toHaveBeenCalledWith("C:\\Temp\\math-chords-tikz-sample", {
+      recursive: true, force: true,
+    });
   });
 
   it.each(["missing", "failed"])("preserves the PDF when pdftocairo is %s", async (failure) => {

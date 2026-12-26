@@ -15,6 +15,12 @@ describe("findBraceStopsInMath", () => {
     ]);
   });
 
+  it("ignores escaped braces and recognizes a brace after a line break command", () => {
+    const doc = "$\\{a\\} \\\\{x}$";
+    const start = doc.indexOf("x");
+    expect(findBraceStopsInMath(doc, start)).toEqual([{ start, end: start + 1 }]);
+  });
+
   it("returns empty outside math", () => {
     expect(findBraceStopsInMath("hello {x}", 3)).toEqual([]);
   });

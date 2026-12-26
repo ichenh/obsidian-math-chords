@@ -294,9 +294,13 @@ async function chooseTarget(ownerDocument: Document, format: FormulaExportFormat
     filters: [{ name: format.toUpperCase(), extensions: [format] }],
   });
   if (result.canceled || !result.filePath) return null;
-  const path = result.filePath.toLowerCase().endsWith(`.${format}`) ? result.filePath : `${result.filePath}.${format}`;
+  const confirmed = result.filePath;
+  const path = confirmed.toLowerCase().endsWith(`.${format}`) ? confirmed : `${confirmed}.${format}`;
   return async (blob) => {
     const fs = getDesktopFileSystem(ownerDocument.defaultView);
-    await fs.writeFile(path, new Uint8Array(await blob.arrayBuffer()));
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    // Only the exact path returned by the dialog could have an overwrite confirmation.
+    if (path === confirmed) await fs.writeFile(path, bytes);
+    else await fs.writeFile(path, bytes, { flag: "wx" });
   };
 }

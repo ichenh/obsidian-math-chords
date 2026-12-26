@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "Nu există comenzi rapide implicite noi de îmbinat.",
   noticeKeysAndCommandRequired: "Tastele și comanda sunt obligatorii.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "Numele, începutul și sfârșitul sunt obligatorii.",
   noticeEnableEnvWrap: "Activați învelirea mediului în setările Math Chords.",
   noticeMoveOutOfInlineMath: "Mutați mai întâi cursorul în afara matematicii inline.",

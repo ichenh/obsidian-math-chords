@@ -265,6 +265,7 @@ a&=-3.60\ \mathrm{m\\,s^{-2}}.
     expect(savedSvg()).toContain('fill="#000000"');
     expect(savedSvg()).not.toContain("currentColor");
     expect(mocks.write.mock.calls[0][0]).toBe("D:/formula.svg");
+    expect(mocks.write.mock.calls[0][2]).toEqual({ flag: "wx" });
     expect(env.document.body.children).toHaveLength(0);
     expect(env.editor.transaction).not.toHaveBeenCalled();
   });
@@ -415,6 +416,7 @@ a&=-3.60\ \mathrm{m\,s^{-2}}.
     expect(env.document.context.fillRect).not.toHaveBeenCalled();
     expect(env.document.defaultView.URL.revokeObjectURL).toHaveBeenCalledWith("blob:formula");
     expect(mocks.write.mock.calls[0][0]).toBe("D:/formula.png");
+    expect(mocks.write.mock.calls[0][2]).toEqual({ flag: "wx" });
   });
 
   it("releases image URLs and hosts when rasterization fails", async () => {

@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "ലയിപ്പിക്കാൻ പുതിയ ഡിഫോൾട്ട് കുറുക്കുവഴികളൊന്നുമില്ല.",
   noticeKeysAndCommandRequired: "കീകളും കമാൻഡും ആവശ്യമാണ്.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "പേര്, തുടക്കം, അവസാനം എന്നിവ ആവശ്യമാണ്.",
   noticeEnableEnvWrap: "Math Chords ക്രമീകരണങ്ങളിൽ എൻവയോൺമെൻ്റ് റാപ്പ് പ്രവർത്തനക്ഷമമാക്കുക.",
   noticeMoveOutOfInlineMath: "ആദ്യം ഇൻലൈൻ ഗണിതത്തിൽ നിന്ന് കാരറ്റ് നീക്കുക.",

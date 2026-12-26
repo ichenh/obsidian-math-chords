@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "ವಿಲೀನಗೊಳಿಸಲು ಯಾವುದೇ ಹೊಸ ಡೀಫಾಲ್ಟ್ ಶಾರ್ಟ್‌ಕಟ್‌ಗಳಿಲ್ಲ.",
   noticeKeysAndCommandRequired: "ಕೀಗಳು ಮತ್ತು ಆಜ್ಞೆಯ ಅಗತ್ಯವಿದೆ.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "ಹೆಸರು, ಪ್ರಾರಂಭ ಮತ್ತು ಅಂತ್ಯದ ಅಗತ್ಯವಿದೆ.",
   noticeEnableEnvWrap: "Math Chords ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಪರಿಸರ ಸುತ್ತುವಿಕೆಯನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಿ.",
   noticeMoveOutOfInlineMath: "ಮೊದಲು ಇನ್‌ಲೈನ್ ಗಣಿತದಿಂದ ಕ್ಯಾರೆಟ್ ಅನ್ನು ಸರಿಸಿ.",

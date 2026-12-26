@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "Nincs új alapértelmezett gyorsbillentyű az egyesítéshez.",
   noticeKeysAndCommandRequired: "Billentyűk és parancs kötelező.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "Név, kezdet és vég kötelező.",
   noticeEnableEnvWrap: "Engedélyezze a környezet-becsomagolást a Math Chords beállításaiban.",
   noticeMoveOutOfInlineMath: "Először helyezze a kurzort az inline matematikán kívülre.",

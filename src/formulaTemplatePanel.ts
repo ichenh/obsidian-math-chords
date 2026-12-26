@@ -30,7 +30,7 @@ const TEMPLATE_NODE_MIME = "application/x-math-chords-template-node";
 
 interface TemplateTreeOptions {
   app: App;
-  roots: FormulaTemplateNode[];
+  getRoots: () => FormulaTemplateNode[];
   sourcePath: string;
   renderComponent: Component;
   onChange: (roots: FormulaTemplateNode[]) => void;
@@ -47,7 +47,7 @@ interface RenderedTemplateNode {
 
 export interface RenderedTemplateTree {
   total: number;
-  applyFilter: (query: string) => number;
+  applyFilter: (query: string) => { visibleTemplates: number; hasMatches: boolean };
 }
 
 function preserveEditorFocusOnMouseDown(buttonEl: HTMLButtonElement): void {
@@ -69,6 +69,17 @@ function templateCount(nodes: FormulaTemplateNode[]): number {
   );
 }
 
+async function renderTemplateMarkdown(
+  app: App, content: string, target: HTMLElement, path: string, component: Component,
+): Promise<void> {
+  try {
+    await MarkdownRenderer.render(app, content, target, path, component);
+  } catch {
+    // The original Markdown remains usable even when a postprocessor fails.
+    target.setText(content);
+  }
+}
+
 export function renderFormulaTemplateTree(
   containerEl: HTMLElement,
   options: TemplateTreeOptions,
@@ -84,8 +95,10 @@ export function renderFormulaTemplateTree(
       );
   };
 
-  const persist = (roots: FormulaTemplateNode[]): void => {
-    if (roots !== options.roots) options.onChange(roots);
+  // A dialog can remain open while another window changes the library.
+  // Apply each edit to current settings, never to a superseded render snapshot.
+  const persist = (next: FormulaTemplateNode[]): void => {
+    if (next !== options.getRoots()) options.onChange(next);
   };
 
   const renderNodes = (
@@ -145,7 +158,7 @@ export function renderFormulaTemplateTree(
             options.app,
             heading,
             description,
-            () => persist(removeFormulaTemplateNode(options.roots, node.id)),
+            () => persist(removeFormulaTemplateNode(options.getRoots(), node.id)),
           ).open();
         });
       };
@@ -165,7 +178,7 @@ export function renderFormulaTemplateTree(
           event.stopPropagation();
           new FormulaTemplateFolderModal(options.app, (name) => {
             persist(appendFormulaTemplateFolder(
-              options.roots,
+              options.getRoots(),
               node.id,
               createFormulaTemplateFolder(name),
             ));
@@ -186,7 +199,7 @@ export function renderFormulaTemplateTree(
           const template = createFormulaTemplate();
           openFormulaTemplateEditorModal(options.app, template, (updated) => {
             persist(appendFormulaTemplate(
-              options.roots,
+              options.getRoots(),
               node.id,
               { ...template, ...updated },
             ));
@@ -215,7 +228,7 @@ export function renderFormulaTemplateTree(
         favoriteButton.addEventListener("click", (event) => {
           event.stopPropagation();
           persist(
-            updateFormulaTemplateNode(options.roots, node.id, (current) =>
+            updateFormulaTemplateNode(options.getRoots(), node.id, (current) =>
               current.type === "template"
                 ? { ...current, favorite: !current.favorite }
                 : current,
@@ -235,7 +248,7 @@ export function renderFormulaTemplateTree(
         editButton.addEventListener("click", (event) => {
           event.stopPropagation();
           openFormulaTemplateEditorModal(options.app, node, (updated) => {
-            persist(updateFormulaTemplateNode(options.roots, node.id, (current) =>
+            persist(updateFormulaTemplateNode(options.getRoots(), node.id, (current) =>
               current.type === "template" ? { ...current, ...updated } : current,
             ));
           });
@@ -294,6 +307,11 @@ export function renderFormulaTemplateTree(
         nameEl.addEventListener("dragend", endInsertDrag);
         bodyEl.addEventListener("dragend", endInsertDrag);
         bodyEl.addClass("obsidian-math-chords-template-preview", "markdown-rendered");
+        nameEl.setAttrs({
+          role: "button",
+          tabindex: "0",
+          "aria-label": t("insertTemplateNamed", nodeLabel),
+        });
         bodyEl.setAttrs({
           role: "button",
           tabindex: "0",
@@ -305,20 +323,20 @@ export function renderFormulaTemplateTree(
           event?.stopPropagation();
           options.onInsert?.(node);
         };
-        nameEl.addEventListener("click", insert);
-        bodyEl.addEventListener("click", insert);
-        bodyEl.addEventListener("keydown", (event) => {
-          if (event.key !== "Enter" && event.key !== " ") return;
-          event.preventDefault();
-          insert(event);
-        });
+        for (const target of [nameEl, bodyEl]) {
+          target.addEventListener("click", insert);
+          target.addEventListener("keydown", (event) => {
+            if (event.target !== target || (event.key !== "Enter" && event.key !== " ")) return;
+            insert(event);
+          });
+        }
         if (!node.content.trim()) {
           bodyEl.createDiv({
             cls: "obsidian-math-chords-template-empty",
             text: t("templateEmptyHint"),
           });
         } else {
-          void MarkdownRenderer.render(
+          void renderTemplateMarkdown(
             options.app,
             node.content,
             bodyEl,
@@ -330,7 +348,7 @@ export function renderFormulaTemplateTree(
 
       collapseButton.addEventListener("click", (event) => {
         event.stopPropagation();
-        persist(updateFormulaTemplateNode(options.roots, node.id, (current) => ({
+        persist(updateFormulaTemplateNode(options.getRoots(), node.id, (current) => ({
           ...current,
           collapsed: !current.collapsed,
         })));
@@ -339,19 +357,8 @@ export function renderFormulaTemplateTree(
       dragButton.addEventListener("dragstart", (event) => {
         dragId = node.id;
         nodeEl.addClass("is-dragging");
-        event.dataTransfer?.setData(TEMPLATE_NODE_MIME, node.id);
-        if (node.type === "template") {
-          event.dataTransfer?.setData(
-            FORMULA_PANEL_INSERT_MIME,
-            encodeFormulaPanelDragPayload({
-              kind: "template",
-              id: node.id,
-              content: node.content,
-            }),
-          );
-          event.dataTransfer?.setData("text/plain", node.content);
-          if (event.dataTransfer) event.dataTransfer.effectAllowed = "copyMove";
-        } else if (event.dataTransfer) {
+        if (event.dataTransfer) {
+          event.dataTransfer.setData(TEMPLATE_NODE_MIME, node.id);
           event.dataTransfer.effectAllowed = "move";
         }
       });
@@ -365,7 +372,7 @@ export function renderFormulaTemplateTree(
         if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
         event.preventDefault();
         persist(moveFormulaTemplateNode(
-          options.roots,
+          options.getRoots(),
           node.id,
           parentId,
           index + (event.key === "ArrowUp" ? -1 : 2),
@@ -396,7 +403,7 @@ export function renderFormulaTemplateTree(
         const after = nodeEl.hasClass("is-drop-after");
         clearDropIndicators();
         persist(moveFormulaTemplateNode(
-          options.roots,
+          options.getRoots(),
           dragId,
           inside ? node.id : parentId,
           inside ? node.children.length : index + (after ? 1 : 0),
@@ -411,7 +418,8 @@ export function renderFormulaTemplateTree(
       };
     });
 
-  renderedRoots.push(...renderNodes(containerEl, options.roots, null));
+  const roots = options.getRoots();
+  renderedRoots.push(...renderNodes(containerEl, roots, null));
   containerEl.addEventListener("dragover", (event) => {
     if (!dragId || event.target !== containerEl) return;
     event.preventDefault();
@@ -424,41 +432,32 @@ export function renderFormulaTemplateTree(
     if (!dragId || event.target !== containerEl) return;
     event.preventDefault();
     containerEl.removeClass("is-root-drop-target");
-    persist(moveFormulaTemplateNode(options.roots, dragId, null, options.roots.length));
+    const current = options.getRoots();
+    persist(moveFormulaTemplateNode(current, dragId, null, current.length));
   });
 
-  const applyNodeFilter = (
-    rendered: RenderedTemplateNode,
-    query: string,
-    ancestorMatches = false,
-  ): number => {
-    const matches = rendered.node.type === "folder"
-      ? rendered.node.name.toLocaleLowerCase().includes(query)
-      : `${rendered.node.name} ${rendered.node.content}`
-          .toLocaleLowerCase()
-          .includes(query);
-    const childAncestorMatches = ancestorMatches ||
-      (rendered.node.type === "folder" && matches);
-    const childVisible = rendered.children.reduce(
-      (total, child) => total + applyNodeFilter(child, query, childAncestorMatches),
-      0,
-    );
-    const visible = !query || ancestorMatches || matches || childVisible > 0;
-    rendered.element.toggleClass("is-hidden", !visible);
-    const searching = query.length > 0;
-    rendered.body.toggleClass("is-hidden", !visible || (rendered.node.collapsed && !searching));
-    if (rendered.node.type === "template") return visible ? 1 : 0;
-    return childVisible;
-  };
-
   return {
-    total: templateCount(options.roots),
+    total: templateCount(roots),
     applyFilter: (rawQuery) => {
       const query = rawQuery.trim().toLocaleLowerCase();
-      return renderedRoots.reduce(
-        (total, rendered) => total + applyNodeFilter(rendered, query),
-        0,
-      );
+      let visibleTemplates = 0;
+      const visit = (nodes: RenderedTemplateNode[], ancestorMatches: boolean): boolean => {
+        let hasMatches = false;
+        for (const { node, element, body, children } of nodes) {
+          const matches = ancestorMatches || node.name.toLocaleLowerCase().includes(query) ||
+            (node.type === "template" && node.content.toLocaleLowerCase().includes(query));
+          // Matching empty folders must reveal their ancestors without adding to the template count.
+          const descendantsMatch = node.type === "folder" && visit(children, matches);
+          const visible = matches || descendantsMatch;
+          element.toggleClass("is-hidden", !visible);
+          body.toggleClass("is-hidden", !visible || (node.collapsed && !query));
+          if (visible && node.type === "template") visibleTemplates++;
+          if (visible) hasMatches = true;
+        }
+        return hasMatches;
+      };
+      const hasMatches = visit(renderedRoots, !query);
+      return { visibleTemplates, hasMatches };
     },
   };
 }
@@ -615,10 +614,12 @@ class FormulaTemplateEditorModal extends Modal {
         });
         return;
       }
-      void MarkdownRenderer.render(
+      // Give each asynchronous render its own target. A slower earlier render
+      // can only finish in a detached node after the next edit.
+      void renderTemplateMarkdown(
         this.app,
         this.content,
-        previewEl,
+        previewEl.createDiv(),
         this.app.workspace.getActiveFile()?.path ?? "",
         this.previewComponent,
       );

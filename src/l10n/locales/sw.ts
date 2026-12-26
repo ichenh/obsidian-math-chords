@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "Hakuna njia za mkato mpya za kuunganisha.",
   noticeKeysAndCommandRequired: "Vifunguo na amri zinahitajika.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "Jina, anza na mwisho zinahitajika.",
   noticeEnableEnvWrap: "Washa ufunikaji wa mazingira katika mipangilio ya Math Chords.",
   noticeMoveOutOfInlineMath: "Ondoa uangalifu kutoka kwa hesabu ya ndani kwanza.",

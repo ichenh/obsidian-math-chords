@@ -3,10 +3,9 @@ import {
   eventMatchesLeader,
   formatSequence,
   normalizeSequenceKeys,
-  parseKeysField,
 } from "./keys";
 import { t } from "./l10n/locale";
-import { findNode, hasChildren, type TrieNode } from "./trie";
+import { hasChildren, withShortcut, type TrieNode } from "./trie";
 import type { Shortcut } from "./types";
 import { HintPopup } from "./hint";
 
@@ -23,14 +22,15 @@ export interface LeaderContext {
 }
 
 interface LeaderState {
-  armed: boolean;
+  node: TrieNode | null;
   sequence: string[];
   pending: Shortcut | null;
 }
 
 export class LeaderController {
-  private state: LeaderState = { armed: false, sequence: [], pending: null };
+  private state: LeaderState = { node: null, sequence: [], pending: null };
   private readonly hint: HintPopup;
+  private environment: Shortcut | null = null;
 
   constructor(
     private readonly ctx: LeaderContext,
@@ -44,42 +44,46 @@ export class LeaderController {
   }
 
   reset(): void {
-    this.state = { armed: false, sequence: [], pending: null };
+    this.state = { node: null, sequence: [], pending: null };
+    this.environment = null;
     this.hint.hide();
   }
 
   isArmed(): boolean {
-    return this.state.armed;
+    return this.state.node !== null;
   }
 
   /** Returns true when the event was consumed. Caller should preventDefault. */
   handleKeyDown(event: KeyboardEvent, view: EditorView): boolean {
-    if (!this.ctx.isEnabled()) {
-      if (this.state.armed) this.reset();
-      return false;
-    }
-    if (event.isComposing) {
-      if (this.state.armed) this.reset();
+    if (!this.ctx.isEnabled() || event.defaultPrevented || event.isComposing) {
+      if (this.isArmed()) this.reset();
       return false;
     }
     if (event.repeat) {
-      return this.state.armed || eventMatchesLeader(event, this.ctx.getLeaderKey());
+      return this.isArmed() || eventMatchesLeader(event, this.ctx.getLeaderKey());
     }
 
-    if (this.state.armed) {
-      return this.handleArmed(event, view);
+    if (this.state.node) {
+      return this.handleArmed(event, view, this.state.node);
     }
 
     if (eventMatchesLeader(event, this.ctx.getLeaderKey())) {
-      this.state = { armed: true, sequence: [], pending: null };
-      this.refreshHints(view);
+      let node = this.ctx.getTrie();
+      const keys = this.ctx.getMathEnvWrapKeys?.();
+      if (keys && this.ctx.isMathEnvWrapEnabled?.() && this.ctx.onMathEnvWrap) {
+        // Treat the picker as a binding so it can share prefixes and appear in hints.
+        this.environment = { keys, command: "", name: t("cmdWrapDisplayMathEnv") };
+        node = withShortcut(node, this.environment);
+      }
+      this.state = { node, sequence: [], pending: null };
+      this.refreshHints(view, node);
       return true;
     }
 
     return false;
   }
 
-  private handleArmed(event: KeyboardEvent, view: EditorView): boolean {
+  private handleArmed(event: KeyboardEvent, view: EditorView, parent: TrieNode): boolean {
     const key = event.key.toLowerCase();
 
     if (key === "escape") {
@@ -87,44 +91,24 @@ export class LeaderController {
       return true;
     }
 
-    if ((key === "enter" || key === " ") && this.state.pending) {
+    const candidates = normalizeSequenceKeys(event);
+    if (!candidates.length) return false;
+    const token = candidates.find((key) => parent.children.has(key)) ?? candidates[0];
+    const node = parent.children.get(token);
+    if (!node && (token === "enter" || token === "space") && this.state.pending) {
       this.commit(view, this.state.pending);
       return true;
     }
 
-    const candidates = normalizeSequenceKeys(event).map((token) => ({
-      next: [...this.state.sequence, token],
-    }));
-    if (candidates.length === 0) return false;
-
-    const match = candidates.find(
-      ({ next }) =>
-        this.isMathEnvWrapSequence(next) ||
-        findNode(this.ctx.getTrie(), next) !== null ||
-        this.isMathEnvWrapPrefix(next),
-    );
-    const { next } = match ?? candidates[0];
-
-    if (this.isMathEnvWrapSequence(next)) {
-      this.ctx.onMathEnvWrap?.(view);
-      this.reset();
-      return true;
-    }
-
-    const node = findNode(this.ctx.getTrie(), next);
+    const next = [...this.state.sequence, token];
     if (!node) {
-      if (this.isMathEnvWrapPrefix(next)) {
-        this.state.sequence = next;
-        this.refreshHints(view);
-        return true;
-      }
-      this.ctx.onNotice(t("noticeUndefinedChord", formatSequence(next, this.ctx.getLeaderKey())));
       this.reset();
+      this.ctx.onNotice(t("noticeUndefinedChord", formatSequence(next, this.ctx.getLeaderKey())));
       return true;
     }
 
+    this.state.node = node;
     this.state.sequence = next;
-
     if (node.shortcut && hasChildren(node)) {
       this.state.pending = node.shortcut;
       this.refreshHints(view, node);
@@ -142,36 +126,21 @@ export class LeaderController {
   }
 
   private commit(view: EditorView, shortcut: Shortcut): void {
-    this.ctx.onCommit(view, shortcut);
+    const isEnvironment = shortcut === this.environment;
     this.reset();
+    if (isEnvironment) this.ctx.onMathEnvWrap?.(view);
+    else this.ctx.onCommit(view, shortcut);
   }
 
-  private isMathEnvWrapSequence(sequence: string[]): boolean {
-    if (!this.ctx.isMathEnvWrapEnabled?.()) return false;
-    if (!this.ctx.onMathEnvWrap) return false;
-
-    const expected = parseKeysField(this.ctx.getMathEnvWrapKeys?.() ?? "");
-    if (expected.length === 0 || sequence.length !== expected.length) return false;
-    return this.isMathEnvWrapPrefix(sequence, expected);
-  }
-
-  private isMathEnvWrapPrefix(sequence: string[], expected?: string[]): boolean {
-    if (!this.ctx.isMathEnvWrapEnabled?.()) return false;
-    const target = expected ?? parseKeysField(this.ctx.getMathEnvWrapKeys?.() ?? "");
-    if (target.length === 0 || sequence.length > target.length) return false;
-    return sequence.every((token, index) => token === target[index]);
-  }
-
-  private refreshHints(view: EditorView, node?: ReturnType<typeof findNode>): void {
+  private refreshHints(view: EditorView, node: TrieNode): void {
     if (!this.ctx.shouldShowHints()) {
       this.hint.hide();
       return;
     }
 
-    const trieNode = node ?? this.ctx.getTrie();
     this.hint.show(
       view,
-      trieNode,
+      node,
       this.state.sequence,
       this.ctx.getLeaderKey(),
       this.state.pending,

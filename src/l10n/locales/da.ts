@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "Ingen nye standardgenveje at flette.",
   noticeKeysAndCommandRequired: "Taster og kommando er påkrævet.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "Navn, begynd og slut er påkrævet.",
   noticeEnableEnvWrap: "Aktivér miljøomslutning i Math Chords-indstillinger.",
   noticeMoveOutOfInlineMath: "Flyt markøren ud af inline-matematik først.",

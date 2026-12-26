@@ -32,7 +32,7 @@ Math remains the primary workflow, but templates are deliberately not limited to
 
 Default shortcuts are inspired by [LyX](https://www.lyx.org/) math-mode bindings.
 
-**Current release: v0.5.16.** See [CHANGELOG](CHANGELOG.md).
+**Current release: v0.5.17.** See [CHANGELOG](CHANGELOG.md).
 
 **Requires Obsidian 1.7.2+.** Keyboard-heavy; desktop recommended.
 
@@ -129,7 +129,7 @@ Choose the workflow that matches what you are doing.
 1. Open the formula panel from the sigma (Σ) ribbon icon or the **Open formula panel** command.
 2. Under **Templates**, use the file-plus button to create a template at the root, or the folder-plus button to organize a nested library.
 3. Give the template a title and enter its Markdown body—for example a Maxwell equation system, a theorem skeleton, or a complete recurring note section.
-4. Click the rendered template to insert it at the current selection, or drag its handle into the editor.
+4. Click the template title or preview to insert it at the selection, or drag either into the editor.
 
 ### Clean up imported LaTeX
 
@@ -157,7 +157,7 @@ The **Templates** section is a general reusable-content library optimized for ma
 - The folder-plus and file-plus buttons create a folder or template directly at the root. Every folder repeats both controls, so nesting has no fixed depth.
 - A new folder is empty. Add templates explicitly with the clearly separated file-plus action.
 - Every template has a title and a Markdown body. Obsidian renders the body—including display math, headings, lists, links, tables, callouts, and other supported Markdown—as a preview. Template and folder headers include a delete action with confirmation.
-- Click the title or preview to insert the original Markdown at the current selection. Drag the title or preview into the editor to insert at the displayed drop cursor; the left handle remains dedicated to reorganizing the template tree.
+- Click the title or preview to insert the original Markdown at the current selection. A focused title also accepts Enter or Space. Drag the title or preview into the editor to insert at the drop cursor. Use the left handle to reorganize the tree. Dropping an empty template or an environment with wrapping disabled preserves the selection.
 - Use the star action to pin important templates. Favorites and up to 12 recently used templates appear in compact quick-access rows above the full tree; click and drag insertion both update the recent list.
 - Drag any folder or template handle before or after a sibling, into another folder, or back to the root. Empty folders remain empty; moving or deleting the last template does not create a placeholder.
 
@@ -335,7 +335,8 @@ Special command `__DISPLAY_MATH__` inserts a `$$…$$` block and can be assigned
 - Letters are lowercase unless `Shift` is explicit (`Shift+A`).
 - A literal `+` is a valid base key. For punctuation produced with Shift on the
   current keyboard layout, an explicit `Shift+symbol` binding takes precedence;
-  otherwise the printable-symbol binding is used.
+  otherwise the printable-symbol binding is used. This also applies to the leader and brace navigation keys.
+- If a shortcut or the environment picker starts with a complete shorter binding, continue typing for the longer one. Enter or Space selects the shorter one unless that key continues the sequence. An exact tie goes to the enabled environment picker.
 
 ## LaTeX delimiter conversion
 
@@ -392,7 +393,7 @@ theme. PNG is suitable for quick copying and insertion; SVG keeps vector paths
 when resized. Copying currently provides PNG only. For an SVG, use Download.
 
 If clipboard access fails, download a PNG and insert the file instead. Cancelling
-the save dialog does not export a file. If local TeX fails, the notice includes the
+the save dialog does not export a file. If the plugin adds a missing extension, it will refuse to overwrite a file already at the resulting path. If local TeX fails, the notice includes the
 available compiler diagnostic and source context; MathJax PNG remains a separate
 option. Neither copying nor downloading changes the note.
 
@@ -427,7 +428,7 @@ format.
 Reading view starts work only for diagrams near the viewport. Completed artifacts are
 kept in a bounded in-memory cache (up to 24 entries / 16 MiB) and a bounded persistent
 cache (up to 96 entries / 32 MiB), so revisiting unchanged diagrams usually avoids a
-new compile. Print-oriented Markdown exporters trigger and wait for every TikZ block,
+new compile. The limits include companion PDFs. Persistent cache entries omit local TeX logs. Live Preview recognizes diagrams in blockquotes and lists. It skips examples inside outer code fences, HTML comments, and HTML code blocks. Print-oriented Markdown exporters trigger and wait for every TikZ block,
 including blocks that were never scrolled into view. The settings page can copy a
 compact diagnostic report, clear these caches, or restart the render engines without
 adding a status-bar item.
@@ -515,6 +516,7 @@ a reviewed translation is not yet available.
 | TikZ custom fonts | off | Automatic language-aware selection is used by default. Enable this advanced section to specify Latin, Simplified Chinese, Traditional Chinese, Japanese, or Korean families. |
 | TikZ diagnostics | — | Copy backend availability and recent-render details, clear bounded caches, or restart render engines. |
 | Enable formula panel | on | Show the searchable shortcut/template sidebar, including persistent favorites and a bounded 12-item recent-template row. Disabling it removes the ribbon action, closes the panel, and disables the command. |
+| Formula export and copying | off | Enable image export commands, menus, and copy controls. |
 | Brace navigation in math | on | Jump between `{…}` inside math; defaults `Alt+→` / `Alt+←`. |
 | Next / previous brace keys | `Alt+→` / `Alt+←` | Chords for brace navigation (when enabled). |
 | Automatically convert pasted LaTeX math delimiters | off | Safely convert `\(...\)` / `\[...\]` in pasted text. |
@@ -539,11 +541,9 @@ When cross-kind conversion is disabled, invoking the other math command inside a
 
 ## Updating shortcuts
 
-When the plugin loads (or you click **Reload** or **Merge defaults**):
+On startup and **Reload**, Math Chords reads `shortcuts.yaml` and appends missing defaults. **Merge defaults** checks the active list. Existing bindings take precedence. Saving can reformat YAML.
 
-1. Your existing YAML entries are kept **as-is** (same `keys` → same binding).
-2. Any default shortcut whose key sequence is **not** yet present is **appended**.
-3. The updated file is written back to `shortcuts.yaml`.
+Adding or renaming a shortcut cannot replace another binding with the same normalized keys. To change that binding, edit its existing entry. If the file changed outside the plugin or could not be read, check the file and use **Reload** before saving again.
 
 To reset completely, delete `shortcuts.yaml` and reload the plugin (a fresh default file will be seeded).
 
@@ -602,7 +602,7 @@ math-chords/                  # Plugin id; install folder .obsidian/plugins/math
 
 ## Development
 
-Development requires Node.js `20.19+` or `22.12+`, as declared in `package.json`.
+Development requires Node.js `>=24.0.0 <25`, as declared in `package.json`. CI checks both 24.0.0 and the current 24.x release.
 
 ```bash
 npm install

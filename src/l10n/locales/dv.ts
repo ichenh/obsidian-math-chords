@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "އެއްކުރުމަށް އާ ޑިފޯލްޓް ޝޯޓްކަޓްތަކެއް ނެތެވެ.",
   noticeKeysAndCommandRequired: "ތަޅުދަނޑިއާއި ކޮމާންޑް ބޭނުންވެއެވެ.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "ނަން، ފެށުން، އަދި ނިމުން ބޭނުންވެއެވެ.",
   noticeEnableEnvWrap: "Math Chords ސެޓިންގްސްގައި އެންވަޔަރަންމަންޓް ރެޕް އެނެބަލް ކުރުން.",
   noticeMoveOutOfInlineMath: "ފުރަތަމަ އިންލައިން މެތުން ކެރެޓް ބޭރަށް ގެންދާށެވެ.",

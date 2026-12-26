@@ -7,6 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.17] - 2026-12-27
+
+### Added
+
+- Press Enter or Space on a focused template title to insert its Markdown.
+- TikZ Live Preview recognizes fenced diagrams in blockquotes and lists.
+
+### Changed
+
+- Automatic TikZ rendering routes diagrams above the built-in engine's input
+  limit directly to local TeX. The built-in backend checks the limit before
+  analyzing syntax.
+- TikZ cache limits include companion PDFs. Persistent cache writes omit
+  local compiler logs, and cached diagrams account for regional font choices.
+- CI checks the minimum and current Node.js 24 versions. Release attestations
+  use the bundle produced by the verification run.
+
+### Fixed
+
+- Shortcut edits no longer replace another binding with the same normalized
+  keys. Saves and reloads run in order across windows, and stale edits cannot
+  overwrite externally changed or unreadable `shortcuts.yaml` files.
+- Shortcuts and the environment picker can share prefixes. Shifted punctuation
+  now works consistently for the leader, shortcut sequences and brace navigation.
+- Snippet expansion preserves literal dollar sequences in selections and TeX
+  row breaks in commands. Display-to-inline conversion keeps the caret aligned
+  across Windows line endings.
+- Delimiter conversion handles currency before formulas and counts each
+  complete pair once across overlapping selections. It skips previously
+  missed frontmatter, HTML comments and nested code examples.
+- Template edits preserve changes to other entries made in another window.
+  Search reveals matching empty folders, and failed previews show the original
+  Markdown. Drag handles only reorder items. Dropping an empty template or a
+  disabled environment keeps the editor selection intact.
+- Inline previews follow the active formula on lines with multiple formulas.
+  Formula export refuses to overwrite an existing file when adding an extension.
+- TikZ Live Preview skips examples inside outer code fences and HTML comments
+  or code blocks. Superseded renders no longer bypass the edit delay or write
+  stale results to the cache. Rendering continues after storage failures, and
+  failed starts release workers and temporary resources.
+
 ## [0.5.16] - 2026-09-08
 
 ### Fixed

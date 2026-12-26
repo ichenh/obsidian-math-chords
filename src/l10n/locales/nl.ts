@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "Geen nieuwe standaard sneltoetsen om samen te voegen.",
   noticeKeysAndCommandRequired: "Toetsen en commando zijn verplicht.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "Naam, begin en einde zijn verplicht.",
   noticeEnableEnvWrap: "Schakel omgeving-omhulsel in in Math Chords-instellingen.",
   noticeMoveOutOfInlineMath: "Verplaats de cursor eerst uit inline wiskunde.",

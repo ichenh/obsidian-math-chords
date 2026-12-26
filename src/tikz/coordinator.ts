@@ -6,6 +6,7 @@ import {
   CHORD_TIKZ_WASM_SHA256,
 } from "./wasm/generatedChordTikzAssets";
 import type {
+  TikzRenderArtifact,
   TikzRenderBackend,
   TikzRenderRequest,
   TikzRenderState,
@@ -13,10 +14,8 @@ import type {
 } from "./types";
 
 interface PendingRequest {
-  generation: number;
   request: TikzRenderRequest;
   listener: (state: TikzRenderState) => void;
-  cancelled: boolean;
 }
 
 export interface TikzRenderCoordinatorOptions {
@@ -50,13 +49,21 @@ const TIKZ_RENDER_CACHE_VERSION = [
   CHORD_TIKZ_WASM_SHA256,
 ].join(":");
 
+function renderCacheKey(
+  request: TikzRenderRequest,
+  backend: TikzRenderBackend["id"],
+): string {
+  return hashTikzRenderInput(
+    `${TIKZ_RENDER_CACHE_VERSION}\0${backend}\0${request.theme}\0${request.fontSignature ?? ""}\0${request.source}`,
+  );
+}
+
 export class TikzRenderCoordinator {
   private readonly cache = new TikzRenderCache();
   private readonly pending = new Map<string, PendingRequest>();
   private readonly timers = new Map<string, number>();
-  private readonly queuedKeys: string[] = [];
+  private readonly queuedKeys = new Set<string>();
   private readonly activeControllers = new Map<string, AbortController>();
-  private generation = 0;
   private rendering = false;
   private disposed = false;
   private lastRender: TikzCoordinatorDiagnostics["lastRender"] = null;
@@ -69,18 +76,13 @@ export class TikzRenderCoordinator {
     listener: (state: TikzRenderState) => void,
     delayMs?: number,
   ): TikzRenderSubscription {
-    this.activeControllers.get(consumerKey)?.abort();
-    const pending: PendingRequest = {
-      generation: ++this.generation,
-      request,
-      listener,
-      cancelled: false,
-    };
+    if (this.disposed) return { cancel: () => undefined };
+    const previous = this.pending.get(consumerKey);
+    if (previous) this.cancelRequest(consumerKey, previous);
+    const pending: PendingRequest = { request, listener };
     this.pending.set(consumerKey, pending);
     listener({ phase: "scheduled" });
 
-    const oldTimer = this.timers.get(consumerKey);
-    if (oldTimer !== undefined) window.clearTimeout(oldTimer);
     const delay = Math.max(0, delayMs ?? this.options.debounceMs());
     if (delay === 0) {
       this.enqueueLatest(consumerKey);
@@ -115,7 +117,7 @@ export class TikzRenderCoordinator {
     const cache = this.cache.getStats();
     return {
       activeRenders: this.activeControllers.size,
-      queuedRenders: this.queuedKeys.length,
+      queuedRenders: this.queuedKeys.size,
       memoryCacheEntries: cache.entries,
       memoryCacheBytes: cache.bytes,
       lastRender: this.lastRender,
@@ -128,17 +130,17 @@ export class TikzRenderCoordinator {
     this.pending.clear();
     for (const controller of this.activeControllers.values()) controller.abort();
     this.activeControllers.clear();
-    this.queuedKeys.length = 0;
+    this.queuedKeys.clear();
   }
 
   private cancelRequest(
     consumerKey: string,
     pending: PendingRequest,
   ): void {
-    pending.cancelled = true;
     if (this.pending.get(consumerKey) !== pending) return;
     this.activeControllers.get(consumerKey)?.abort();
     this.pending.delete(consumerKey);
+    this.queuedKeys.delete(consumerKey);
     const currentTimer = this.timers.get(consumerKey);
     if (currentTimer !== undefined) {
       window.clearTimeout(currentTimer);
@@ -153,7 +155,7 @@ export class TikzRenderCoordinator {
 
   private enqueueLatest(consumerKey: string): void {
     if (this.disposed || !this.pending.has(consumerKey)) return;
-    if (!this.queuedKeys.includes(consumerKey)) this.queuedKeys.push(consumerKey);
+    this.queuedKeys.add(consumerKey);
     void this.drain();
   }
 
@@ -161,12 +163,22 @@ export class TikzRenderCoordinator {
     if (this.rendering || this.disposed) return;
     this.rendering = true;
     try {
-      while (!this.disposed && this.queuedKeys.length > 0) {
-        const consumerKey = this.queuedKeys.shift();
-        if (!consumerKey) continue;
+      // Iteration also visits requests enqueued while awaiting a render. Only
+      // the replacement's own timer may add its key back to this queue.
+      for (const consumerKey of this.queuedKeys) {
+        this.queuedKeys.delete(consumerKey);
         const pending = this.pending.get(consumerKey);
-        if (!pending || pending.cancelled) continue;
-        await this.renderOne(consumerKey, pending);
+        if (!pending) continue;
+        try {
+          await this.renderOne(consumerKey, pending);
+        } catch (error) {
+          if (!this.isCurrent(consumerKey, pending)) continue;
+          const failure = error instanceof Error ? error : new Error(String(error));
+          this.lastRender = { phase: "error", message: failure.message };
+          pending.listener({ phase: "error", error: failure });
+        } finally {
+          if (this.isCurrent(consumerKey, pending)) this.pending.delete(consumerKey);
+        }
       }
     } finally {
       this.rendering = false;
@@ -177,63 +189,28 @@ export class TikzRenderCoordinator {
     consumerKey: string,
     pending: PendingRequest,
   ): Promise<void> {
-    let backend: TikzRenderBackend;
-    try {
-      backend = await this.options.selectBackend(pending.request);
-    } catch (error) {
-      this.publishIfCurrent(consumerKey, pending, {
-        phase: "error",
-        error: error instanceof Error ? error : new Error(String(error)),
-      });
-      this.finishRequest(consumerKey, pending);
-      return;
-    }
-    if (!this.isCurrent(consumerKey, pending)) {
-      this.finishRequest(consumerKey, pending);
-      return;
-    }
-    const cacheKey = hashTikzRenderInput(
-      `${TIKZ_RENDER_CACHE_VERSION}\0${backend.id}\0${pending.request.theme}\0${pending.request.fontSignature ?? ""}\0${pending.request.source}`,
-    );
+    const backend = await this.options.selectBackend(pending.request);
+    if (!this.isCurrent(consumerKey, pending)) return;
+    const cacheKey = renderCacheKey(pending.request, backend.id);
     const cached = this.cache.get(cacheKey);
     if (cached) {
-      this.lastRender = {
-        phase: "ready",
-        backend: cached.backend,
-        durationMs: cached.durationMs,
-        cached: true,
-      };
-      this.publishIfCurrent(consumerKey, pending, {
-        phase: "ready",
-        artifact: cached,
-        cached: true,
-      });
-      this.finishRequest(consumerKey, pending);
+      this.publishReady(pending, cached, true);
       return;
     }
-    const persisted = await this.options.persistentCache?.get(cacheKey);
-    if (!this.isCurrent(consumerKey, pending)) {
-      this.finishRequest(consumerKey, pending);
-      return;
-    }
+    // IndexedDB can become unavailable during a render (e.g. a closing
+    // window). A cache miss must still let this block and the queue finish.
+    const persisted = await this.options.persistentCache
+      ?.get(cacheKey)
+      .catch(() => undefined);
+    if (!this.isCurrent(consumerKey, pending)) return;
     if (persisted) {
       this.cache.set(cacheKey, persisted);
-      this.lastRender = {
-        phase: "ready",
-        backend: persisted.backend,
-        durationMs: persisted.durationMs,
-        cached: true,
-      };
-      this.publishIfCurrent(consumerKey, pending, {
-        phase: "ready",
-        artifact: persisted,
-        cached: true,
-      });
-      this.finishRequest(consumerKey, pending);
+      this.publishReady(pending, persisted, true);
       return;
     }
 
-    this.publishIfCurrent(consumerKey, pending, { phase: "rendering" });
+    pending.listener({ phase: "rendering" });
+    if (!this.isCurrent(consumerKey, pending)) return;
     const controller = new AbortController();
     this.activeControllers.set(consumerKey, controller);
     try {
@@ -241,73 +218,38 @@ export class TikzRenderCoordinator {
         pending.request.source,
         controller.signal,
       );
+      if (!this.isCurrent(consumerKey, pending)) return;
       const artifactCacheKey =
         artifact.backend === backend.id
           ? cacheKey
-          : hashTikzRenderInput(
-              `${TIKZ_RENDER_CACHE_VERSION}\0${artifact.backend}\0${pending.request.theme}\0${pending.request.fontSignature ?? ""}\0${pending.request.source}`,
-            );
+          : renderCacheKey(pending.request, artifact.backend);
       this.cache.set(artifactCacheKey, artifact);
-      void this.options.persistentCache?.set(artifactCacheKey, artifact);
-      this.lastRender = {
-        phase: "ready",
-        backend: artifact.backend,
-        durationMs: artifact.durationMs,
-        cached: false,
-      };
-      this.publishIfCurrent(consumerKey, pending, {
-        phase: "ready",
-        artifact,
-        cached: false,
-      });
-    } catch (error) {
-      if (!controller.signal.aborted) {
-        this.lastRender = {
-          phase: "error",
-          message: error instanceof Error ? error.message : String(error),
-        };
-        this.publishIfCurrent(consumerKey, pending, {
-          phase: "error",
-          error: error instanceof Error ? error : new Error(String(error)),
-        });
-      }
+      void this.options.persistentCache
+        ?.set(artifactCacheKey, artifact)
+        .catch(() => undefined);
+      this.publishReady(pending, artifact, false);
     } finally {
       if (this.activeControllers.get(consumerKey) === controller) {
         this.activeControllers.delete(consumerKey);
       }
     }
-
-    this.finishRequest(consumerKey, pending);
   }
 
-  private publishIfCurrent(
-    consumerKey: string,
+  private publishReady(
     pending: PendingRequest,
-    state: TikzRenderState,
+    artifact: TikzRenderArtifact,
+    cached: boolean,
   ): void {
-    if (!this.isCurrent(consumerKey, pending)) return;
-    pending.listener(state);
+    this.lastRender = {
+      phase: "ready",
+      backend: artifact.backend,
+      durationMs: artifact.durationMs,
+      cached,
+    };
+    pending.listener({ phase: "ready", artifact, cached });
   }
 
   private isCurrent(consumerKey: string, pending: PendingRequest): boolean {
-    return (
-      !pending.cancelled &&
-      !this.disposed &&
-      this.pending.get(consumerKey) === pending
-    );
-  }
-
-  private finishRequest(
-    consumerKey: string,
-    completed: PendingRequest,
-  ): void {
-    const latest = this.pending.get(consumerKey);
-    if (latest === completed) {
-      this.pending.delete(consumerKey);
-      return;
-    }
-    if (latest && latest.generation !== completed.generation) {
-      this.enqueueLatest(consumerKey);
-    }
+    return this.pending.get(consumerKey) === pending;
   }
 }

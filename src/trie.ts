@@ -32,6 +32,20 @@ export function buildTrie(shortcuts: Shortcut[]): TrieNode {
   return root;
 }
 
+/** Copy only the path to a temporary binding. Other branches stay shared. */
+export function withShortcut(root: TrieNode, shortcut: Shortcut): TrieNode {
+  const copy = { ...root, children: new Map(root.children) };
+  let node = copy;
+  for (const token of parseKeysField(shortcut.keys)) {
+    const child = node.children.get(token);
+    const next = { ...child, children: new Map(child?.children) };
+    node.children.set(token, next);
+    node = next;
+  }
+  node.shortcut = shortcut;
+  return copy;
+}
+
 export function findNode(root: TrieNode, sequence: string[]): TrieNode | null {
   let node: TrieNode = root;
   for (const token of sequence) {

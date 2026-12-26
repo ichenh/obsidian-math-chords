@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "Няма новых цэтлікаў па змаўчанні для аб'яднання.",
   noticeKeysAndCommandRequired: "Патрабуюцца ключы і каманда.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "Імя, пачатак і канец абавязковыя.",
   noticeEnableEnvWrap: "Уключыце абгортванне асяроддзя ў наладах Math Chords.",
   noticeMoveOutOfInlineMath: "Спачатку перамясціце карэтку з убудаванай матэматыкі.",

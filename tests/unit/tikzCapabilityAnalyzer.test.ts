@@ -2,6 +2,16 @@ import { describe, expect, it } from "vitest";
 import { analyzeTikzCapabilities } from "../../src/tikz/capabilityAnalyzer";
 
 describe("TikZ capability analyzer", () => {
+  it("checks the WASM UTF-8 byte limit before analyzing oversized source", () => {
+    const full = "%" + "文".repeat(21_845);
+    expect(analyzeTikzCapabilities(full).tier).toBe("vector");
+    for (const source of [full + "a", "x".repeat(65_537)]) {
+      expect(analyzeTikzCapabilities(source)).toEqual({
+        tier: "compatibility", features: ["source-size"],
+      });
+    }
+  });
+
   it("keeps the supported vector subset on the fast path", () => {
     const result = analyzeTikzCapabilities(String.raw`
       \begin{tikzpicture}[scale=0.95, line cap=round]

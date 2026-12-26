@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "沒有新的預設快捷鍵可合併。",
   noticeKeysAndCommandRequired: "按鍵和命令為必填項。",
   noticeInvalidKeySequence: "請輸入完整的按鍵序列；每個組合鍵必須且只能包含一個非修飾鍵。",
+  noticeShortcutInUse: "此按鍵序列已被使用。請編輯現有快捷鍵或改用其他按鍵。",
+  noticeShortcutsChanged: "快捷鍵清單已失效。請檢查 shortcuts.yaml 並重新載入後再儲存。",
   noticeEnvFieldsRequired: "名稱、開始和結束為必填項。",
   noticeEnableEnvWrap: "請在 Math Chords 設定中啟用環境包裹。",
   noticeMoveOutOfInlineMath: "請先將游標移出行內公式。",

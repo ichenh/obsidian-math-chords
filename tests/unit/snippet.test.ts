@@ -10,6 +10,13 @@ describe("expandSnippet", () => {
     });
   });
 
+  it("inserts selected dollar sequences literally and selects exactly that text", () => {
+    const selected = "$$x$$ $& $` $'";
+    const result = expandSnippet("\\frac{$$}{}", selected);
+    expect(result.text).toBe("\\frac{" + selected + "}{}");
+    expect(result.text.slice(result.anchor, result.head)).toBe(selected);
+  });
+
   it("leaves templates without $$ unchanged at end", () => {
     expect(expandSnippet("\\sum", "")).toEqual({
       text: "\\sum",

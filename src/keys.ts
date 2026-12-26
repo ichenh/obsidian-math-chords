@@ -29,10 +29,6 @@ function normalizeModifier(part: string): string | null {
 export function normalizeKeyName(key: string): string {
   const lower = key.toLowerCase();
   if (lower === " ") return "space";
-  if (lower === "escape") return "escape";
-  if (lower === "enter") return "enter";
-  if (lower === "backspace") return "backspace";
-  if (lower.length === 1) return lower;
   return lower;
 }
 
@@ -73,7 +69,7 @@ function chordComponents(chord: string): { mods: string[]; base: string } | null
     parts = trimmed.split("+");
   }
   parts = parts.map((part) => part.trim());
-  if (parts.some((part) => part.length === 0)) return null;
+  if (parts.some((part) => !part || /\s/.test(part))) return null;
 
   const mods: string[] = [];
   const bases: string[] = [];
@@ -115,27 +111,37 @@ export function normalizeEvent(event: KeyboardEvent): string {
 }
 
 export function eventMatchesLeader(event: KeyboardEvent, leaderKey: string): boolean {
-  return normalizeEvent(event) === parseLeaderKey(leaderKey);
+  return eventMatchesChord(event, leaderKey);
 }
 
 export function eventMatchesChord(event: KeyboardEvent, chord: string): boolean {
-  const trimmed = chord.trim();
-  if (!trimmed) return false;
-  return normalizeEvent(event) === parseChord(trimmed);
+  return normalizeSequenceKeys(event).includes(parseChord(chord));
+}
+
+/** Resolve explicit Shift bindings across all actions before trying the symbol alone. */
+export function braceNavigationDirection(
+  event: KeyboardEvent,
+  next: string,
+  previous: string,
+  leader: string,
+): "next" | "prev" | null {
+  for (const candidate of normalizeSequenceKeys(event)) {
+    if (candidate === parseChord(next)) return "next";
+    if (candidate === parseChord(previous)) return "prev";
+    if (candidate === parseLeaderKey(leader)) return null;
+  }
+  return null;
 }
 
 export function normalizeSequenceKeys(event: KeyboardEvent): string[] {
   const key = normalizeKeyName(event.key);
   if (isModifierKey(key)) return [];
 
-  if (event.ctrlKey || event.altKey || event.metaKey) return [normalizeEvent(event)];
-
-  if (!event.shiftKey) return [key];
-
-  const shifted = `shift+${key}`;
+  const chord = normalizeEvent(event);
   // On many layouts punctuation requires Shift. Prefer an explicit Shift binding,
   // then fall back to the resulting printable symbol (for defaults such as ^ or ").
-  return /^[a-z0-9]$/i.test(key) ? [shifted] : [shifted, key];
+  if (!event.shiftKey || !/^[\p{P}\p{S}]$/u.test(key)) return [chord];
+  return [chord, chord.replace("shift+", "")];
 }
 
 export function formatToken(token: string): string {

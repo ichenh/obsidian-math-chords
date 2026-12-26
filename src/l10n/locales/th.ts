@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "ไม่มีทางลัดเริ่มต้นใหม่ให้รวม",
   noticeKeysAndCommandRequired: "ต้องระบุปุ่มและคำสั่ง",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "ต้องระบุชื่อ เริ่ม และจบ",
   noticeEnableEnvWrap: "เปิดใช้การห่อสภาพแวดล้อมในการตั้งค่า Math Chords",
   noticeMoveOutOfInlineMath: "ย้ายเคอร์เซอร์ออกจากคณิตศาสตร์ inline ก่อน",

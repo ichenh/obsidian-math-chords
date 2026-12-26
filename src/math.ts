@@ -2,96 +2,68 @@ import type { MathRegion } from "./types";
 import {
   editableRanges,
   findNonMathProtectedRanges,
+  isEscaped,
   type TextRange,
 } from "./markdownProtection";
 
 export const MAX_DOC_LENGTH = 100_000;
-
-function isEscaped(text: string, index: number): boolean {
-  let slashes = 0;
-  for (let i = index - 1; i >= 0 && text[i] === "\\"; i -= 1) slashes += 1;
-  return slashes % 2 === 1;
-}
 
 function isExactDollarRun(text: string, index: number, length: 1 | 2): boolean {
   if (text.slice(index, index + length) !== "$".repeat(length)) return false;
   return text[index - 1] !== "$" && text[index + length] !== "$";
 }
 
-function isInlineOpen(text: string, index: number, to: number): boolean {
-  if (!isExactDollarRun(text, index, 1) || isEscaped(text, index)) return false;
-  const next = text[index + 1];
-  return index + 1 < to && next !== undefined && !/\s/.test(next);
-}
-
-function isInlineClose(text: string, index: number): boolean {
-  if (!isExactDollarRun(text, index, 1) || isEscaped(text, index)) return false;
-  const previous = text[index - 1];
-  return previous !== undefined && !/\s/.test(previous);
-}
-
 function findDisplayClose(text: string, from: number, to: number): number {
-  let cursor = from;
-  while ((cursor = text.indexOf("$$", cursor)) >= 0 && cursor + 2 <= to) {
-    if (isExactDollarRun(text, cursor, 2) && !isEscaped(text, cursor)) return cursor;
-    cursor += 2;
+  for (let i = from; i + 1 < to; i += 1) {
+    if (text[i] === "$" && isExactDollarRun(text, i, 2) && !isEscaped(text, i)) return i;
   }
   return -1;
 }
 
-function findInlineClose(text: string, from: number, to: number): number {
-  for (let cursor = from; cursor < to; cursor += 1) {
-    if (text[cursor] === "\n" || text[cursor] === "\r") return -1;
-    if (text[cursor] === "$" && isInlineClose(text, cursor)) return cursor;
-  }
-  return -1;
-}
-
-interface MathChunkScan {
+interface MarkdownMathIndex {
   regions: MathRegion[];
   hasUnclosedDisplay: boolean;
-}
-
-interface MarkdownMathIndex extends MathChunkScan {
   protectedRanges: TextRange[];
 }
 
 let cachedMathIndex: { text: string; index: MarkdownMathIndex } | null = null;
 
-function scanMathChunk(text: string, from: number, to: number): MathChunkScan {
-  const regions: MathRegion[] = [];
+/** A new opener supersedes an unmatched one, e.g. the price before "$x$". */
+function scanMathChunk(
+  text: string,
+  from: number,
+  to: number,
+  regions?: MathRegion[],
+): { hasUnclosedDisplay: boolean; hasUnclosedInline: boolean } {
+  let inlineOpen = -1;
   let hasUnclosedDisplay = false;
-  let cursor = from;
+  for (let cursor = from; cursor < to; cursor += 1) {
+    const ch = text[cursor];
+    if (ch === "\n" || ch === "\r") inlineOpen = -1;
+    if (ch !== "$" || isEscaped(text, cursor)) continue;
 
-  while (cursor < to) {
-    if (
-      cursor + 2 <= to &&
-      isExactDollarRun(text, cursor, 2) &&
-      !isEscaped(text, cursor)
-    ) {
+    if (cursor + 2 <= to && isExactDollarRun(text, cursor, 2)) {
       const close = findDisplayClose(text, cursor + 2, to);
       if (close >= 0) {
-        regions.push({ from: cursor, to: close + 2, kind: "display" });
-        cursor = close + 2;
-        continue;
+        regions?.push({ from: cursor, to: close + 2, kind: "display" });
+        cursor = close + 1;
+        inlineOpen = -1;
+      } else {
+        hasUnclosedDisplay = true;
+        cursor += 1;
       }
-      hasUnclosedDisplay = true;
-      cursor += 2;
       continue;
     }
 
-    if (text[cursor] === "$" && isInlineOpen(text, cursor, to)) {
-      const close = findInlineClose(text, cursor + 1, to);
-      if (close >= 0) {
-        regions.push({ from: cursor, to: close + 1, kind: "inline" });
-        cursor = close + 1;
-        continue;
-      }
+    if (!isExactDollarRun(text, cursor, 1)) continue;
+    if (inlineOpen >= 0 && !/\s/.test(text[cursor - 1])) {
+      regions?.push({ from: inlineOpen, to: cursor + 1, kind: "inline" });
+      inlineOpen = -1;
+    } else if (cursor + 1 < to && !/\s/.test(text[cursor + 1])) {
+      inlineOpen = cursor;
     }
-    cursor += 1;
   }
-
-  return { regions, hasUnclosedDisplay };
+  return { hasUnclosedDisplay, hasUnclosedInline: inlineOpen >= 0 };
 }
 
 function buildMarkdownMathIndex(
@@ -102,8 +74,7 @@ function buildMarkdownMathIndex(
   let hasUnclosedDisplay = false;
 
   for (const range of editableRanges(text.length, protectedRanges)) {
-    const chunk = scanMathChunk(text, range.from, range.to);
-    regions.push(...chunk.regions);
+    const chunk = scanMathChunk(text, range.from, range.to, regions);
     hasUnclosedDisplay ||= chunk.hasUnclosedDisplay;
   }
 
@@ -164,6 +135,7 @@ export function findEmptyInlinePlaceholderAtForEdit(
     text[from] !== "$" ||
     text[offset] !== "$" ||
     text[from - 1] === "$" ||
+    isEscaped(text, from) ||
     text[to] === "$"
   ) {
     return null;
@@ -193,28 +165,15 @@ export function hasUnclosedInlineMathBefore(text: string, offset: number): boole
   const end = Math.min(offset, text.length);
   const protectedRanges = getMarkdownMathIndex(text).protectedRanges;
 
-  for (const chunk of editableRanges(text.length, protectedRanges, 0, end)) {
-    let cursor = chunk.from;
-    while (cursor < chunk.to) {
-      if (
-        cursor + 2 <= chunk.to &&
-        isExactDollarRun(text, cursor, 2) &&
-        !isEscaped(text, cursor)
-      ) {
-        const close = findDisplayClose(text, cursor + 2, chunk.to);
-        cursor = close >= 0 ? close + 2 : chunk.to;
-        continue;
-      }
-      if (text[cursor] === "$" && isInlineOpen(text, cursor, chunk.to)) {
-        const close = findInlineClose(text, cursor + 1, chunk.to);
-        if (close < 0) return true;
-        cursor = close + 1;
-        continue;
-      }
-      cursor += 1;
-    }
+  // Neither a line break nor a protected region can be part of inline math.
+  let from = 0;
+  for (const range of protectedRanges) {
+    if (range.from >= end) break;
+    if (range.to >= end) return false;
+    from = range.to;
   }
-  return false;
+  const chunk = scanMathChunk(text, from, end);
+  return !chunk.hasUnclosedDisplay && chunk.hasUnclosedInline;
 }
 
 function touchesInlineMathClose(text: string, offset: number): boolean {

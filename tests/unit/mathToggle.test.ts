@@ -81,6 +81,17 @@ describe("planMathToggle", () => {
     });
   });
 
+  it("maps caret positions within and just after a CRLF to the same inline boundary", () => {
+    const doc = "$$a\r\nb$$";
+    for (const at of [4, 5]) {
+      expect(planMathToggle(doc, at, at, "inline", true)).toMatchObject({
+        type: "replace",
+        text: "$a b$",
+        caret: 3,
+      });
+    }
+  });
+
   it("preserves CRLF when converting inline math to display math", () => {
     expect(planMathToggle("before\r\n$x$", 10, 10, "display", true)).toMatchObject({
       type: "replace",

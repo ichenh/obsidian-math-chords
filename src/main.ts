@@ -7,7 +7,7 @@ import {
   Notice,
   Plugin,
 } from "obsidian";
-import { loadShortcuts, mergeShortcuts, saveShortcuts } from "./config";
+import { ShortcutStore } from "./shortcutStore";
 import { DEFAULT_SHORTCUTS } from "./defaults";
 import {
   DEFAULT_SETTINGS,
@@ -15,8 +15,8 @@ import {
   SETTINGS_SCHEMA_VERSION,
   type ObsidianMathChordsSettings,
 } from "./settings";
-import { buildTrie, shortcutStorageKey, type TrieNode } from "./trie";
-import { eventMatchesChord } from "./keys";
+import { buildTrie, type TrieNode } from "./trie";
+import { braceNavigationDirection } from "./keys";
 import { LeaderController } from "./leader";
 import { createInlineMathPreviewPlugin } from "./mathPreview";
 import { ObsidianMathChordsSettingTab } from "./settingsTab";
@@ -24,7 +24,6 @@ import { jumpToBrace } from "./braceNav";
 import { expandSnippet, insertDisplayMath, insertInlineMath } from "./snippet";
 import { planMathToggle } from "./mathToggle";
 import {
-  findMathRegionAt,
   resolveSnippetInsertPosition,
   shouldAutoWrapSnippet,
 } from "./math";
@@ -56,7 +55,7 @@ import {
   FormulaPanelView,
 } from "./formulaPanel";
 import {
-  decodeFormulaPanelDragPayload,
+  readFormulaPanelDrop,
   FORMULA_PANEL_INSERT_MIME,
 } from "./formulaPanelDrag";
 import {
@@ -74,17 +73,24 @@ import { hashTikzRenderInput } from "./tikz/hash";
 
 export default class ObsidianMathChordsPlugin extends Plugin {
   settings: ObsidianMathChordsSettings = { ...DEFAULT_SETTINGS };
-  shortcuts = new Map(
-    DEFAULT_SHORTCUTS.map((shortcut) => [shortcutStorageKey(shortcut), shortcut]),
+  private readonly shortcutStore = new ShortcutStore(
+    async () => {
+      const path = this.yamlPath();
+      const { adapter } = this.app.vault;
+      return (await adapter.exists(path)) ? adapter.read(path) : null;
+    },
+    (content) => this.app.vault.adapter.write(this.yamlPath(), content),
   );
+  get shortcuts(): ReadonlyMap<string, Shortcut> {
+    return this.shortcutStore.entries;
+  }
   trie: TrieNode = buildTrie(DEFAULT_SHORTCUTS);
 
   private leaderController: LeaderController | null = null;
   private lastMarkdownEditor: Editor | null = null;
   private formulaPanelRibbonEl: HTMLElement | null = null;
-  private readonly keydownDocuments = new Map<Document, () => void>();
+  private readonly editorDocuments = new Map<Document, () => void>();
   private settingsWriteChain: Promise<void> = Promise.resolve();
-  private shortcutWriteChain: Promise<void> = Promise.resolve();
   private tikzBackends: TikzBackendRegistry | null = null;
   private tikzCoordinator: TikzRenderCoordinator | null = null;
   private tikzRenderingRegistered = false;
@@ -120,23 +126,23 @@ export default class ObsidianMathChordsPlugin extends Plugin {
       onMathEnvWrap: (view) => this.openMathEnvironmentPicker(view),
     });
 
-    this.registerKeydownDocument(window.activeDocument);
+    this.registerEditorDocument(window.activeDocument);
     this.app.workspace.iterateAllLeaves((leaf) => {
-      this.registerKeydownDocument(leaf.view.containerEl.ownerDocument);
+      this.registerEditorDocument(leaf.view.containerEl.ownerDocument);
     });
     this.registerEvent(
       this.app.workspace.on("window-open", (_workspaceWindow, win) => {
-        this.registerKeydownDocument(win.document);
+        this.registerEditorDocument(win.document);
       }),
     );
     this.registerEvent(
       this.app.workspace.on("window-close", (_workspaceWindow, win) => {
-        this.unregisterKeydownDocument(win.document);
+        this.unregisterEditorDocument(win.document);
       }),
     );
     this.register(() => {
-      for (const cleanup of this.keydownDocuments.values()) cleanup();
-      this.keydownDocuments.clear();
+      for (const cleanup of this.editorDocuments.values()) cleanup();
+      this.editorDocuments.clear();
     });
     this.registerEvent(
       this.app.workspace.on("active-leaf-change", (leaf) => {
@@ -166,7 +172,8 @@ export default class ObsidianMathChordsPlugin extends Plugin {
       formulaPanelDropCursorField,
       EditorView.domEventHandlers({
         dragover: (event, view) => {
-          if (!event.dataTransfer?.types.includes(FORMULA_PANEL_INSERT_MIME)) {
+          if (event.defaultPrevented || !this.settings.formulaPanelEnabled ||
+              !event.dataTransfer?.types.includes(FORMULA_PANEL_INSERT_MIME)) {
             return false;
           }
           event.preventDefault();
@@ -182,7 +189,6 @@ export default class ObsidianMathChordsPlugin extends Plugin {
           view.dispatch({ effects: setFormulaPanelDropPosition.of(null) });
           return false;
         },
-        drop: (event, view) => this.onFormulaPanelDrop(event, view),
       }),
     ]);
 
@@ -314,32 +320,29 @@ export default class ObsidianMathChordsPlugin extends Plugin {
   }
 
   private onDocumentKeyDown = (event: KeyboardEvent): void => {
-    if (!this.settings.enabled) return;
+    if (!this.settings.enabled || event.defaultPrevented || event.isComposing) {
+      if (this.leaderController?.isArmed()) this.leaderController.reset();
+      return;
+    }
 
     const markdownView = this.app.workspace.getActiveViewOfType(MarkdownView);
     if (!markdownView) return;
 
     const cm = this.getEditorView(markdownView.editor);
-    if (!cm) return;
+    if (!cm || cm.dom.ownerDocument !== event.currentTarget) return;
     if (!this.isEditorFocused(cm)) return;
 
-    if (this.settings.mathBraceNavEnabled) {
-      const direction = eventMatchesChord(event, this.settings.mathBraceNavNextKey)
-        ? "next"
-        : eventMatchesChord(event, this.settings.mathBraceNavPrevKey)
-          ? "prev"
-          : null;
-      if (direction) {
-        const editor = this.findEditor(cm);
-        if (editor) {
-          const doc = editor.getValue();
-          const offset = editor.posToOffset(editor.getCursor());
-          if (findMathRegionAt(doc, offset) && jumpToBrace(editor, direction)) {
-            event.preventDefault();
-            event.stopPropagation();
-            return;
-          }
-        }
+    if (this.settings.mathBraceNavEnabled && !this.leaderController?.isArmed()) {
+      const direction = braceNavigationDirection(
+        event,
+        this.settings.mathBraceNavNextKey,
+        this.settings.mathBraceNavPrevKey,
+        this.settings.leaderKey,
+      );
+      if (direction && jumpToBrace(markdownView.editor, direction)) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
       }
     }
 
@@ -349,17 +352,21 @@ export default class ObsidianMathChordsPlugin extends Plugin {
     }
   };
 
-  private registerKeydownDocument(document: Document): void {
-    if (this.keydownDocuments.has(document)) return;
+  private registerEditorDocument(document: Document): void {
+    if (this.editorDocuments.has(document)) return;
     document.addEventListener("keydown", this.onDocumentKeyDown, true);
-    this.keydownDocuments.set(document, () => {
+    // Obsidian moves the selection before CodeMirror's drop handlers run.
+    // Intercept only our own panel drops while the original selection still exists.
+    document.addEventListener("drop", this.onFormulaPanelDrop, true);
+    this.editorDocuments.set(document, () => {
+      document.removeEventListener("drop", this.onFormulaPanelDrop, true);
       document.removeEventListener("keydown", this.onDocumentKeyDown, true);
     });
   }
 
-  private unregisterKeydownDocument(document: Document): void {
-    this.keydownDocuments.get(document)?.();
-    this.keydownDocuments.delete(document);
+  private unregisterEditorDocument(document: Document): void {
+    this.editorDocuments.get(document)?.();
+    this.editorDocuments.delete(document);
   }
 
   private onEditorPaste = (event: ClipboardEvent, editor: Editor): void => {
@@ -373,39 +380,49 @@ export default class ObsidianMathChordsPlugin extends Plugin {
     event.preventDefault();
   };
 
-  private onFormulaPanelDrop(event: DragEvent, view: EditorView): boolean {
-    const encoded = event.dataTransfer?.getData(FORMULA_PANEL_INSERT_MIME) ?? "";
-    const payload = decodeFormulaPanelDragPayload(encoded);
-    if (!payload) return false;
+  private onFormulaPanelDrop = (event: DragEvent): void => {
+    if (!this.settings.formulaPanelEnabled || !event.dataTransfer) return;
+    const payload = readFormulaPanelDrop(event);
+    if (!payload) return;
 
+    const path = event.composedPath();
+    const target = this.app.workspace.getLeavesOfType("markdown").find((leaf) => {
+      if (!(leaf.view instanceof MarkdownView)) return false;
+      const view = this.getEditorView(leaf.view.editor);
+      return view && path.includes(view.contentDOM);
+    });
+    if (!(target?.view instanceof MarkdownView)) return;
+    const editor = target.view.editor;
+    const view = this.getEditorView(editor);
+    if (!view) return;
     const offset = view.posAtCoords({ x: event.clientX, y: event.clientY });
-    const editor = this.findEditor(view);
-    if (offset === null || !editor) return false;
+    if (offset === null) return;
 
     event.preventDefault();
     event.stopPropagation();
     view.dispatch({ effects: setFormulaPanelDropPosition.of(null) });
-    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    event.dataTransfer.dropEffect = "copy";
+    if (payload.kind === "environment" && !this.settings.mathEnvWrapEnabled) {
+      new Notice(t("noticeEnableEnvWrap"));
+      return;
+    }
+    if (payload.kind === "template" && !payload.content) {
+      new Notice(t("templateEmptyHint"));
+      return;
+    }
     editor.setCursor(editor.offsetToPos(offset));
 
     if (payload.kind === "shortcut") {
       this.insertShortcutForEditor(editor, payload.shortcut);
     } else if (payload.kind === "environment") {
-      if (!this.settings.mathEnvWrapEnabled) {
-        new Notice(t("noticeEnableEnvWrap"));
-      } else {
-        wrapMathWithEnvironment(editor, payload.environment);
-      }
-    } else if (!payload.content) {
-      new Notice(t("templateEmptyHint"));
+      wrapMathWithEnvironment(editor, payload.environment);
     } else {
       editor.replaceSelection(payload.content);
       if (payload.id) this.recordFormulaTemplateUse(payload.id);
     }
 
     editor.focus();
-    return true;
-  }
+  };
 
   clearFormulaPanelDropCursors(): void {
     this.app.workspace.iterateAllLeaves((leaf) => {
@@ -449,6 +466,7 @@ export default class ObsidianMathChordsPlugin extends Plugin {
       formulaPanelTemplates: cloneFormulaTemplateNodes(
         this.settings.formulaPanelTemplates,
       ),
+      formulaPanelRecentTemplateIds: [...this.settings.formulaPanelRecentTemplateIds],
       settingsCollapsedManagementSections: [
         ...this.settings.settingsCollapsedManagementSections,
       ],
@@ -469,48 +487,28 @@ export default class ObsidianMathChordsPlugin extends Plugin {
   }
 
   async reloadShortcuts(): Promise<void> {
-    const path = this.yamlPath();
-    const { shortcuts, mergedCount } = await loadShortcuts(
-      async () =>
-        (await this.app.vault.adapter.exists(path))
-          ? this.app.vault.adapter.read(path)
-          : null,
-      (content) => this.app.vault.adapter.write(path, content),
-    );
-
+    const mergedCount = await this.shortcutStore.reload();
     if (mergedCount > 0) {
       new Notice(t("noticeMergedDefaults", String(mergedCount)));
     }
-
-    this.shortcuts = new Map(
-      shortcuts.map((shortcut) => [shortcutStorageKey(shortcut), shortcut]),
-    );
     this.rebuildTrie();
-    this.refreshFormulaPanels();
   }
 
   async mergeDefaultShortcuts(): Promise<number> {
-    const list = [...this.shortcuts.values()];
-    const { merged, added } = mergeShortcuts(list, DEFAULT_SHORTCUTS);
-    if (added.length === 0) return 0;
-
-    await this.enqueueShortcutWrite(merged);
-    this.shortcuts = new Map(merged.map((shortcut) => [shortcutStorageKey(shortcut), shortcut]));
-    this.rebuildTrie();
-    this.refreshFormulaPanels();
-    return added.length;
+    const count = await this.shortcutStore.mergeDefaults();
+    if (count) this.rebuildTrie();
+    return count;
   }
 
-  async persistShortcuts(next = this.shortcuts): Promise<void> {
-    const list = [...next.values()];
-    await this.enqueueShortcutWrite(list);
-    this.shortcuts = new Map(next);
+  async changeShortcut(original: Shortcut | null, replacement: Shortcut | null): Promise<void> {
+    await this.shortcutStore.change(original, replacement);
     this.rebuildTrie();
-    this.refreshFormulaPanels();
   }
 
-  rebuildTrie(): void {
+  private rebuildTrie(): void {
+    this.leaderController?.reset();
     this.trie = buildTrie([...this.shortcuts.values()]);
+    this.refreshFormulaPanels();
   }
 
   async activateFormulaPanel(): Promise<void> {
@@ -792,18 +790,6 @@ export default class ObsidianMathChordsPlugin extends Plugin {
     this.formulaPanelRibbonEl?.remove();
     this.formulaPanelRibbonEl = null;
     this.app.workspace.detachLeavesOfType(FORMULA_PANEL_VIEW_TYPE);
-  }
-
-  private async enqueueShortcutWrite(shortcuts: Shortcut[]): Promise<void> {
-    const snapshot = shortcuts.map((shortcut) => ({ ...shortcut }));
-    const write = this.shortcutWriteChain.then(() =>
-      saveShortcuts(
-        (content) => this.app.vault.adapter.write(this.yamlPath(), content),
-        snapshot,
-      ),
-    );
-    this.shortcutWriteChain = write.catch(() => undefined);
-    await write;
   }
 
   private getEditorView(editor: Editor): EditorView | null {

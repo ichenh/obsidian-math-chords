@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "Níl aon aicearraí réamhshocraithe nua le cumasc.",
   noticeKeysAndCommandRequired: "Tá eochracha agus ordú ag teastáil.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "Tá ainm, tús agus deireadh ag teastáil.",
   noticeEnableEnvWrap: "Cumasaigh wrap timpeallachta i socruithe Math Chords.",
   noticeMoveOutOfInlineMath: "Bog an aireach amach as an matamaitic inlíne ar dtús.",

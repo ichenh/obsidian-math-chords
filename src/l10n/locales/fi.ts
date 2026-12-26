@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "Ei uusia oletuspikavalintoja yhdistettäväksi.",
   noticeKeysAndCommandRequired: "Näppäimet ja komento ovat pakollisia.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "Nimi, alku ja loppu ovat pakollisia.",
   noticeEnableEnvWrap: "Ota ympäristökääre käyttöön Math Chords -asetuksissa.",
   noticeMoveOutOfInlineMath: "Siirrä kohdistin ensin inline-matematiikan ulkopuolelle.",

@@ -27,10 +27,8 @@ jobs:
           cache: npm
 
       - run: npm ci
-      - run: npm run check
-
-      - name: Build release assets from tagged source
-        run: npm run build
+      - name: Build and verify the assets to be attested
+        run: npm run check
 
       - name: Generate artifact attestations
         uses: actions/attest@f6bf1532d7d6793fce74eac584813a8eee607999 # v4

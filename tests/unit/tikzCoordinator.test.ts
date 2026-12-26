@@ -124,6 +124,8 @@ describe("TikZ render coordinator", () => {
       { source: "latest", backend: "wasm", theme: "light" },
       (state) => latestStates.push(state),
     );
+    await vi.advanceTimersByTimeAsync(119);
+    expect(rendered).toEqual(["stale"]);
     await vi.runAllTimersAsync();
 
     expect(rendered).toEqual(["stale", "latest"]);
@@ -234,6 +236,78 @@ describe("TikZ render coordinator", () => {
       coordinator.dispose();
     },
   );
+
+  it("removes stale queue slots and ignores results returned after cancellation", async () => {
+    const gate = deferred<TikzRenderArtifact>();
+    const render = vi.fn((source: string) =>
+      source === "busy" ? gate.promise : Promise.resolve(artifact()),
+    );
+    const set = vi.fn(async () => undefined);
+    const coordinator = new TikzRenderCoordinator({
+      debounceMs: () => 120,
+      selectBackend: async () => ({
+        id: "wasm", isAvailable: async () => true, render, dispose: vi.fn(),
+      }),
+      persistentCache: { get: async () => undefined, set, clear: vi.fn(), close: vi.fn() },
+    });
+    const request = { source: "busy", backend: "wasm", theme: "light" } as const;
+    const busy = coordinator.request("a", request, vi.fn(), 0);
+    await vi.advanceTimersByTimeAsync(0);
+    coordinator.request("b", { ...request, source: "old" }, vi.fn(), 0);
+    coordinator.request("b", { ...request, source: "new" }, vi.fn());
+    busy.cancel();
+    gate.resolve(artifact());
+    await vi.advanceTimersByTimeAsync(119);
+
+    expect(render).toHaveBeenCalledOnce();
+    expect(set).not.toHaveBeenCalled();
+    expect(coordinator.getDiagnostics()).toMatchObject({
+      queuedRenders: 0, memoryCacheEntries: 0, lastRender: null,
+    });
+    await vi.advanceTimersByTimeAsync(1);
+    expect(render).toHaveBeenLastCalledWith("new", expect.any(AbortSignal));
+    expect(set).toHaveBeenCalledOnce();
+    coordinator.dispose();
+  });
+
+  it("keeps rendering and draining the queue when storage fails", async () => {
+    const storageFailure = async (): Promise<never> => {
+      throw new Error("IndexedDB unavailable");
+    };
+    const coordinator = new TikzRenderCoordinator({
+      debounceMs: () => 0,
+      selectBackend: async () => ({
+        id: "wasm", isAvailable: async () => true, render: async () => artifact(), dispose: vi.fn(),
+      }),
+      persistentCache: {
+        get: storageFailure, set: storageFailure, clear: vi.fn(), close: vi.fn(),
+      },
+    });
+    const completed: string[] = [];
+    for (const source of ["one", "two"]) {
+      coordinator.request(source, { source, backend: "wasm", theme: "light" }, (state) => {
+        if (state.phase === "ready") completed.push(source);
+      });
+    }
+    await vi.runAllTimersAsync();
+    expect(completed).toEqual(["one", "two"]);
+    coordinator.dispose();
+  });
+
+  it("reports backend selection failures in diagnostics", async () => {
+    const coordinator = new TikzRenderCoordinator({
+      debounceMs: () => 0,
+      selectBackend: async () => { throw new Error("No local engine"); },
+    });
+    const listener = vi.fn();
+    coordinator.request("a", { source: "x", backend: "native", theme: "light" }, listener);
+    await vi.runAllTimersAsync();
+    expect(listener).toHaveBeenLastCalledWith(expect.objectContaining({ phase: "error" }));
+    expect(coordinator.getDiagnostics().lastRender).toEqual({
+      phase: "error", message: "No local engine",
+    });
+    coordinator.dispose();
+  });
 
   it("restores persistent artifacts without invoking the backend", async () => {
     const persistentArtifact = artifact();

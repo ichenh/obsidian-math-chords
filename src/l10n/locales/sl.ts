@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "Ni novih privzetih bližnjic za spajanje.",
   noticeKeysAndCommandRequired: "Potrebni so ključi in ukaz.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "Ime, začetek in konec so obvezni.",
   noticeEnableEnvWrap: "Omogočite prelom okolja v nastavitvah Math Chords.",
   noticeMoveOutOfInlineMath: "Najprej premaknite kazalko iz vgrajene matematike.",

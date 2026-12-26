@@ -57,6 +57,10 @@ describe("planMathEnvironmentWrap", () => {
   });
 
   it("preserves CRLF style and blocks inline math", () => {
+    expect(planMathEnvironmentWrap("a\r\nx", 3, 4, aligned)).toMatchObject({
+      type: "replace",
+      text: "$$\r\n\\begin{aligned}\r\nx\r\n\\end{aligned}\r\n$$",
+    });
     expect(planMathEnvironmentWrap("$$\r\nx\r\n$$", 4, 4, aligned)).toMatchObject({
       type: "replace",
       text: "$$\r\n\\begin{aligned}\r\nx\r\n\\end{aligned}\r\n$$",

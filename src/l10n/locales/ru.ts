@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "Нет новых сочетаний по умолчанию для объединения.",
   noticeKeysAndCommandRequired: "Клавиши и команда обязательны.",
   noticeInvalidKeySequence: "Введите полную последовательность: каждое сочетание должно содержать ровно одну клавишу, не являющуюся модификатором.",
+  noticeShortcutInUse: "Эта последовательность клавиш уже занята. Измените существующее сочетание или выберите другие клавиши.",
+  noticeShortcutsChanged: "Список сочетаний устарел. Проверьте и перезагрузите shortcuts.yaml перед сохранением.",
   noticeEnvFieldsRequired: "Имя, начало и конец обязательны.",
   noticeEnableEnvWrap: "Включите обёртку окружения в настройках Math Chords.",
   noticeMoveOutOfInlineMath: "Сначала переместите каретку из inline-формулы.",

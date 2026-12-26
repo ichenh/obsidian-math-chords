@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { EditorState } from "@codemirror/state";
 import {
   decodeFormulaPanelDragPayload,
+  FORMULA_PANEL_INSERT_MIME,
+  readFormulaPanelDrop,
   encodeFormulaPanelDragPayload,
 } from "../../src/formulaPanelDrag";
 import {
@@ -38,6 +40,24 @@ describe("formula panel drag payload", () => {
     expect(decodeFormulaPanelDragPayload(
       '{"kind":"shortcut","shortcut":{"keys":"F"}}',
     )).toBeNull();
+    expect(decodeFormulaPanelDragPayload(
+      '{"kind":"shortcut","shortcut":{"keys":"Ctrl+Alt","command":"x"}}',
+    )).toBeNull();
+    expect(decodeFormulaPanelDragPayload(
+      '{"kind":"environment","environment":{"name":"A","begin":" ","end":"x"}}',
+    )).toBeNull();
+  });
+
+  it("does not read unrelated or previously handled document drops", () => {
+    const getData = vi.fn(() => '{"kind":"template","content":"x"}');
+    const drop = (type: string, defaultPrevented: boolean) => readFormulaPanelDrop({
+      defaultPrevented, dataTransfer: { types: [type], getData },
+    } as unknown as DragEvent);
+    expect(drop("text/plain", false)).toBeNull();
+    expect(drop(FORMULA_PANEL_INSERT_MIME, true)).toBeNull();
+    expect(getData).not.toHaveBeenCalled();
+    expect(drop(FORMULA_PANEL_INSERT_MIME, false)).toEqual({ kind: "template", content: "x" });
+    expect(getData).toHaveBeenCalledExactlyOnceWith(FORMULA_PANEL_INSERT_MIME);
   });
 
   it("shows, moves, and clears the editor drop cursor decoration", () => {

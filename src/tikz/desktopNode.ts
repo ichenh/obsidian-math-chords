@@ -13,7 +13,7 @@ export interface DesktopFileSystem {
   writeFile(
     path: string,
     data: string | Uint8Array,
-    encoding?: "utf8",
+    options?: "utf8" | { flag: "wx" },
   ): Promise<void>;
   readFile(path: string): Promise<Uint8Array>;
   rm(

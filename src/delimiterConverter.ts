@@ -2,6 +2,7 @@ import { scanMarkdownMathRegions } from "./math";
 import {
   editableRanges,
   findNonMathProtectedRanges,
+  isEscaped,
   mergeRanges,
 } from "./markdownProtection";
 
@@ -31,8 +32,7 @@ export function findLatexDelimiterConversions(
   from = 0,
   to = markdown.length,
 ): DelimiterConversion {
-  const protectedRanges = findProtectedRanges(markdown);
-  return findConversionsInRanges(markdown, [{ from, to }], protectedRanges);
+  return findLatexDelimiterConversionsInRanges(markdown, from < to ? [{ from, to }] : []);
 }
 
 function findProtectedRanges(markdown: string): ConversionRange[] {
@@ -41,32 +41,6 @@ function findProtectedRanges(markdown: string): ConversionRange[] {
     ...nonMathProtectedRanges,
     ...scanMarkdownMathRegions(markdown, nonMathProtectedRanges),
   ]);
-}
-
-function findConversionsInRanges(
-  markdown: string,
-  ranges: ConversionRange[],
-  protectedRanges: ConversionRange[],
-): DelimiterConversion {
-  const changes: DelimiterChange[] = [];
-  let displayCount = 0;
-  let inlineCount = 0;
-
-  for (const requested of ranges) {
-    for (const range of editableRanges(
-      markdown.length,
-      protectedRanges,
-      requested.from,
-      requested.to,
-    )) {
-      const counts = findConversionsInText(markdown, range.from, range.to, changes);
-      displayCount += counts.displayCount;
-      inlineCount += counts.inlineCount;
-    }
-  }
-
-  changes.sort((a, b) => a.from - b.from);
-  return { changes, displayCount, inlineCount };
 }
 
 /** Finds conversions independently in every non-empty editor selection. */
@@ -80,30 +54,48 @@ export function findLatexDelimiterConversionsInRanges(
       from: Math.max(0, Math.min(range.from, range.to)),
       to: Math.min(markdown.length, Math.max(range.from, range.to)),
     }))
-    .filter((range) => range.from < range.to);
+    .filter((range) => range.from < range.to)
+    .sort((a, b) => a.from - b.from);
   if (normalizedRanges.length === 0) {
     return { changes: [], displayCount: 0, inlineCount: 0 };
   }
 
   const protectedRanges = findProtectedRanges(markdown);
-  const byPosition = new Map<string, DelimiterChange>();
-
-  for (const range of normalizedRanges) {
-    const conversion = findConversionsInRanges(markdown, [range], protectedRanges);
-    for (const change of conversion.changes) {
-      byPosition.set(`${change.from}:${change.to}`, change);
-    }
+  const start = normalizedRanges[0].from;
+  const end = normalizedRanges.reduce((max, range) => Math.max(max, range.to), start);
+  const pairs: DelimiterChange[] = [];
+  for (const chunk of editableRanges(markdown.length, protectedRanges, start, end)) {
+    collectPairs(markdown, chunk, pairs);
   }
 
-  const changes = [...byPosition.values()].sort((a, b) => a.from - b.from);
-  const displayCount = changes.filter((change) => change.text === "$$").length / 2;
-  const inlineCount = changes.filter((change) => change.text === "$").length / 2;
+  // At each opener the farthest end of a selection already started tells us
+  // whether a *single* selection contains this pair. Never union selections.
+  const changes: DelimiterChange[] = [];
+  let selectionIndex = 0;
+  let selectionEnd = start;
+  let convertedEnd = start;
+  let displayCount = 0;
+  let inlineCount = 0;
+  for (const pair of pairs.sort((a, b) => a.from - b.from)) {
+    if (pair.from < convertedEnd) continue;
+    while (
+      selectionIndex < normalizedRanges.length &&
+      normalizedRanges[selectionIndex].from <= pair.from
+    ) {
+      selectionEnd = Math.max(selectionEnd, normalizedRanges[selectionIndex].to);
+      selectionIndex += 1;
+    }
+    if (pair.to > selectionEnd) continue;
 
-  return {
-    changes,
-    displayCount,
-    inlineCount,
-  };
+    changes.push(
+      { from: pair.from, to: pair.from + 2, text: pair.text },
+      { from: pair.to - 2, to: pair.to, text: pair.text },
+    );
+    convertedEnd = pair.to;
+    if (pair.text === "$$") displayCount += 1;
+    else inlineCount += 1;
+  }
+  return { changes, displayCount, inlineCount };
 }
 
 /** Converts clipboard text using the Markdown context at one replacement range. */
@@ -146,57 +138,30 @@ export function applyDelimiterChanges(text: string, changes: DelimiterChange[]):
   return parts.join("");
 }
 
-function findConversionsInText(
-  text: string,
-  from: number,
-  to: number,
-  changes: DelimiterChange[],
-): { displayCount: number; inlineCount: number } {
-  let displayCount = 0;
-  let inlineCount = 0;
+/** Scan each editable chunk once, including when many openers have no close. */
+function collectPairs(text: string, chunk: ConversionRange, pairs: DelimiterChange[]): void {
+  const tokens = /\\[()[\]]|[\r\n]/g;
+  const content = text.slice(chunk.from, chunk.to);
+  let inline = -1;
+  let display = -1;
+  let match: RegExpExecArray | null;
+  while ((match = tokens.exec(content)) !== null) {
+    const at = chunk.from + match.index;
+    const token = match[0];
+    if (token === "\n" || token === "\r") {
+      inline = -1;
+      continue;
+    }
+    if (isEscaped(text, at)) continue;
 
-  for (const [open, close, replacement, kind] of [
-    ["\\[", "\\]", "$$", "display"],
-    ["\\(", "\\)", "$", "inline"],
-  ] as const) {
-    let cursor = from;
-    while (cursor < to) {
-      const openAt = findUnescapedToken(text, open, cursor, to);
-      if (openAt < 0) break;
-      const closeAt = findUnescapedToken(text, close, openAt + open.length, to);
-      if (closeAt < 0) break;
-
-      if (kind === "inline" && /[\r\n]/.test(text.slice(openAt + open.length, closeAt))) {
-        cursor = openAt + open.length;
-        continue;
-      }
-
-      changes.push(
-        { from: openAt, to: openAt + open.length, text: replacement },
-        { from: closeAt, to: closeAt + close.length, text: replacement },
-      );
-      if (kind === "display") displayCount += 1;
-      else inlineCount += 1;
-      cursor = closeAt + close.length;
+    if (token === "\\(") inline = at;
+    else if (token === "\\[") display = at;
+    else if (token === "\\)" && inline >= 0) {
+      pairs.push({ from: inline, to: at + 2, text: "$" });
+      inline = -1;
+    } else if (token === "\\]" && display >= 0) {
+      pairs.push({ from: display, to: at + 2, text: "$$" });
+      display = -1;
     }
   }
-
-  return { displayCount, inlineCount };
-}
-
-function findUnescapedToken(text: string, token: string, from: number, to: number): number {
-  let position = from;
-  while ((position = text.indexOf(token, position)) >= 0 && position + token.length <= to) {
-    if (!isEscaped(text, position)) return position;
-    position += token.length;
-  }
-  return -1;
-}
-
-function isEscaped(text: string, position: number): boolean {
-  let slashCount = 0;
-  for (let index = position - 1; index >= 0 && text[index] === "\\"; index -= 1) {
-    slashCount += 1;
-  }
-  return slashCount % 2 === 1;
 }

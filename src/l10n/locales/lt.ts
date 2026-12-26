@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "Nėra naujų numatytųjų sparčiųjų klavišų, kuriuos būtų galima sujungti.",
   noticeKeysAndCommandRequired: "Reikalingi klavišai ir komanda.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "Būtina nurodyti pavadinimą, pradžią ir pabaigą.",
   noticeEnableEnvWrap: "Įjungti aplinkos apvyniojimą Math Chords nustatymuose.",
   noticeMoveOutOfInlineMath: "Pirmiausia ištraukite dėklą iš eilutinės matematikos.",

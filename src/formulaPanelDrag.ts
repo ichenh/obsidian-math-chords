@@ -1,3 +1,5 @@
+import { validateMathEnvironment } from "./inputValidation";
+import { isValidKeySequence } from "./keys";
 import type { MathEnvironment, Shortcut } from "./types";
 
 export const FORMULA_PANEL_INSERT_MIME =
@@ -12,6 +14,12 @@ export function encodeFormulaPanelDragPayload(
   payload: FormulaPanelDragPayload,
 ): string {
   return JSON.stringify(payload);
+}
+
+export function readFormulaPanelDrop(event: DragEvent): FormulaPanelDragPayload | null {
+  const transfer = event.dataTransfer;
+  if (event.defaultPrevented || !transfer?.types.includes(FORMULA_PANEL_INSERT_MIME)) return null;
+  return decodeFormulaPanelDragPayload(transfer.getData(FORMULA_PANEL_INSERT_MIME));
 }
 
 export function decodeFormulaPanelDragPayload(
@@ -39,7 +47,10 @@ export function decodeFormulaPanelDragPayload(
 
   if (record.kind === "shortcut" && isRecord(record.shortcut)) {
     const shortcut = record.shortcut;
-    if (typeof shortcut.keys !== "string" || typeof shortcut.command !== "string") {
+    if (
+      typeof shortcut.keys !== "string" || !isValidKeySequence(shortcut.keys) ||
+      typeof shortcut.command !== "string" || !shortcut.command.trim()
+    ) {
       return null;
     }
     if (shortcut.name !== undefined && typeof shortcut.name !== "string") return null;
@@ -55,23 +66,9 @@ export function decodeFormulaPanelDragPayload(
     };
   }
 
-  if (record.kind === "environment" && isRecord(record.environment)) {
-    const environment = record.environment;
-    if (
-      typeof environment.name !== "string" ||
-      typeof environment.begin !== "string" ||
-      typeof environment.end !== "string"
-    ) {
-      return null;
-    }
-    return {
-      kind: "environment",
-      environment: {
-        name: environment.name,
-        begin: environment.begin,
-        end: environment.end,
-      },
-    };
+  if (record.kind === "environment") {
+    const environment = validateMathEnvironment(record.environment);
+    return environment ? { kind: "environment", environment } : null;
   }
 
   return null;

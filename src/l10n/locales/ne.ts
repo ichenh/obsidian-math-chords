@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "मर्ज गर्न कुनै नयाँ पूर्वनिर्धारित सर्टकटहरू छैनन्।",
   noticeKeysAndCommandRequired: "कुञ्जी र आदेश आवश्यक छ।",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "नाम, सुरु र अन्त्य आवश्यक छ।",
   noticeEnableEnvWrap: "Math Chords सेटिङहरूमा वातावरण र्याप सक्षम गर्नुहोस्।",
   noticeMoveOutOfInlineMath: "पहिले इनलाइन गणित बाहिर क्यारेट सार्नुहोस्।",

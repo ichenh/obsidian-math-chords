@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "No hi ha dreceres predeterminades noves per combinar.",
   noticeKeysAndCommandRequired: "Es requereixen claus i comandament.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "Cal el nom, l'inici i el final.",
   noticeEnableEnvWrap: "Habiliteu l'ajust d'entorn a la configuració de Math Chords.",
   noticeMoveOutOfInlineMath: "Mou primer el cursor fora de les matemàtiques en línia.",

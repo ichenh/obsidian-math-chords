@@ -29,6 +29,13 @@ import {
 import { DEFAULT_SHORTCUTS } from "../../src/defaults";
 
 describe("shortcut validation", () => {
+  it("keeps TeX row breaks and normalizes consistently escaped command input", () => {
+    const command = String.raw`\begin{aligned}a&=1\\b&=2\\[3pt]\\\frac{1}{2}\end{aligned}`;
+    expect(validateShortcut({ keys: "F", command })?.command).toBe(command);
+    expect(validateShortcut({ keys: "F", command: "\\\\frac{\\\\pi}{2}" })?.command)
+      .toBe("\\frac{\\pi}{2}");
+  });
+
   it("keeps the complete default catalog valid and canonically unique", () => {
     const sequences = DEFAULT_SHORTCUTS.map((shortcut) => {
       expect(validateShortcut(shortcut)).not.toBeNull();

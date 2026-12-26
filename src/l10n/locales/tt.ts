@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "Берләшү өчен яңа демократик кыска юллар юк.",
   noticeKeysAndCommandRequired: "Ачкычлар һәм боерык кирәк.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "Исем, башлау һәм ахыры кирәк.",
   noticeEnableEnvWrap: "Math Chords көйләүләрендә әйләнә-тирә мохитне урарга рөхсәт итегез.",
   noticeMoveOutOfInlineMath: "Башта математикадан каретны күчерегез.",

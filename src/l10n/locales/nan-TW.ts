@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "沒有新的預設快捷方式可供合併。",
   noticeKeysAndCommandRequired: "需要按鍵和命令。",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "名稱、開始和結束都是必要的。",
   noticeEnableEnvWrap: "在Math Chords設定中啟用環境環繞。",
   noticeMoveOutOfInlineMath: "首先將插入符號移出內聯數學。",

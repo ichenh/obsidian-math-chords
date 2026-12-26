@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "Ez dago lasterbide lehenetsi berririk batzeko.",
   noticeKeysAndCommandRequired: "Giltzak eta komandoa behar dira.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "Izena, hasiera eta amaiera beharrezkoak dira.",
   noticeEnableEnvWrap: "Gaitu ingurune-bilketa Math Chords ezarpenetan.",
   noticeMoveOutOfInlineMath: "Eraman ikurra lerroko matematikatik lehenik.",

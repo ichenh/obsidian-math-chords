@@ -42,7 +42,8 @@ interface PendingCompile {
 export class ChordTikzWasmBackend implements TikzRenderBackend {
   readonly id = "wasm";
   private worker: Worker | null = null;
-  private initialization: Promise<void> | null = null;
+  private initialization: Promise<Worker> | null = null;
+  private cancelInitialization: (() => void) | null = null;
   private available = true;
   private requestId = 0;
   private readonly pending = new Map<number, PendingCompile>();
@@ -63,14 +64,16 @@ export class ChordTikzWasmBackend implements TikzRenderBackend {
   ): Promise<TikzRenderArtifact> {
     if (signal?.aborted) throw abortError();
     const capability = analyzeTikzCapabilities(source);
+    if (capability.features.includes("source-size")) {
+      throw new Error("The TikZ source exceeds the 64 KiB built-in WASM limit.");
+    }
     if (capability.tier === "compatibility") {
       throw new Error(
         `Publication-accurate rendering for this TikZ source requires Automatic or local TeX mode: ${capability.features.join(", ")}.`,
       );
     }
-    await this.initialize();
-    const worker = this.worker;
-    if (!worker) throw new Error("The Chord TikZ worker did not initialize.");
+    const worker = await this.initialize();
+    if (signal?.aborted || worker !== this.worker) throw abortError();
 
     const requestId = ++this.requestId;
     return new Promise<TikzRenderArtifact>((resolve, reject) => {
@@ -94,11 +97,16 @@ export class ChordTikzWasmBackend implements TikzRenderBackend {
         signal.addEventListener("abort", pending.abortHandler, { once: true });
       }
       this.pending.set(requestId, pending);
-      worker.postMessage({ type: "compile", requestId, source });
+      try {
+        worker.postMessage({ type: "compile", requestId, source });
+      } catch (error) {
+        this.resetWorker(requestId, error instanceof Error ? error : new Error(String(error)));
+      }
     });
   }
 
   dispose(): void {
+    this.cancelInitialization?.();
     for (const requestId of this.pending.keys()) {
       this.finishWithError(
         requestId,
@@ -110,37 +118,46 @@ export class ChordTikzWasmBackend implements TikzRenderBackend {
     this.initialization = null;
   }
 
-  private async initialize(): Promise<void> {
-    if (this.worker) return;
-    this.initialization ??= this.createWorker();
+  private async initialize(): Promise<Worker> {
+    // A Worker exists before its WASM instance is ready. Concurrent renders
+    // must await that same handshake, including during a restart.
+    const initialization = this.initialization ??= this.createWorker();
     try {
-      await this.initialization;
+      return await initialization;
     } catch (error) {
-      this.available = false;
-      this.dispose();
+      if (this.initialization === initialization) {
+        this.available = false;
+        this.dispose();
+      }
       throw error;
     }
   }
 
-  private createWorker(): Promise<void> {
+  private createWorker(): Promise<Worker> {
     return new Promise((resolve, reject) => {
       const workerUrl = URL.createObjectURL(
         new Blob([CHORD_TIKZ_WORKER_SOURCE], { type: "text/javascript" }),
       );
-      const worker = new Worker(workerUrl, { name: "Chord TikZ vector engine" });
-      this.worker = worker;
       const timeout = window.setTimeout(() => {
         cleanupInitialization();
         reject(new Error("Chord TikZ initialization timed out."));
       }, 10_000);
       const cleanupInitialization = () => {
+        this.cancelInitialization = null;
         window.clearTimeout(timeout);
         URL.revokeObjectURL(workerUrl);
       };
+      this.cancelInitialization = () => {
+        cleanupInitialization();
+        reject(abortError());
+      };
+      const worker = new Worker(workerUrl, { name: "Chord TikZ vector engine" });
+      this.worker = worker;
 
       worker.addEventListener(
         "message",
         (event: MessageEvent<ChordTikzWorkerMessage>) => {
+          if (worker !== this.worker) return;
           const message = event.data;
           if (message.type === "ready") {
             if (
@@ -151,7 +168,7 @@ export class ChordTikzWasmBackend implements TikzRenderBackend {
               return;
             }
             cleanupInitialization();
-            resolve();
+            resolve(worker);
           } else if (message.type === "result") {
             this.finishWithResult(message);
           } else if (message.requestId === undefined) {
@@ -163,12 +180,17 @@ export class ChordTikzWasmBackend implements TikzRenderBackend {
         },
       );
       worker.addEventListener("error", (event) => {
-        cleanupInitialization();
+        if (worker !== this.worker) return;
         const error = new Error(`Chord TikZ worker error: ${event.message}`);
-        reject(error);
+        if (this.cancelInitialization) {
+          cleanupInitialization();
+          reject(error);
+          return;
+        }
         for (const requestId of this.pending.keys()) {
           this.finishWithError(requestId, error);
         }
+        this.dispose();
       });
       worker.postMessage(
         {

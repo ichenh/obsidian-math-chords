@@ -1,15 +1,10 @@
 import type { Editor } from "obsidian";
-import { findMathRegionAt, getMathContentBounds } from "./math";
+import { isEscaped } from "./markdownProtection";
+import { findMathRegionAt, getMathContentBounds, MAX_DOC_LENGTH } from "./math";
 
 export interface BraceStop {
   start: number;
   end: number;
-}
-
-function isEscaped(text: string, index: number): boolean {
-  let slashes = 0;
-  for (let i = index - 1; i >= 0 && text[i] === "\\"; i--) slashes++;
-  return slashes % 2 === 1;
 }
 
 /** Brace argument ranges `{…}` inside the math region containing `offset`. */
@@ -23,11 +18,11 @@ export function findBraceStopsInMath(text: string, offset: number): BraceStop[] 
   const stack: number[] = [];
 
   for (let i = 0; i < content.length; i++) {
-    if (isEscaped(content, i)) continue;
     const ch = content[i];
+    if ((ch !== "{" && ch !== "}") || isEscaped(content, i)) continue;
     if (ch === "{") {
       stack.push(i);
-    } else if (ch === "}" && stack.length > 0) {
+    } else if (stack.length > 0) {
       const open = stack.pop()!;
       stops.push({ start: from + open + 1, end: from + i });
     }
@@ -64,6 +59,7 @@ export function findPrevBraceStop(stops: BraceStop[], offset: number): BraceStop
 
 export function jumpToBrace(editor: Editor, direction: "next" | "prev"): boolean {
   const doc = editor.getValue();
+  if (doc.length > MAX_DOC_LENGTH) return false;
   const offset = editor.posToOffset(editor.getCursor());
   const stops = findBraceStopsInMath(doc, offset);
   if (stops.length === 0) return false;

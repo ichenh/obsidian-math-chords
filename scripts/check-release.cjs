@@ -26,6 +26,11 @@ checkEqual("manifest description", manifest.description, pkg.description);
 checkEqual("manifest author", manifest.author, pkg.author);
 checkEqual("package-lock name", lock.name, pkg.name);
 checkEqual("package-lock root name", lock.packages?.[""]?.name, pkg.name);
+const nodeRange = pkg.engines?.node;
+checkEqual("package-lock root Node.js range", lock.packages?.[""]?.engines?.node, nodeRange);
+for (const [name, text] of [["README.md", readme], ["README.zh-CN.md", readmeZh]]) {
+  checkIncludes(`${name} Node.js range`, text, `Node.js \`${nodeRange}\``);
+}
 checkEqual("package private flag", pkg.private, true);
 
 for (const asset of releaseAssets) {

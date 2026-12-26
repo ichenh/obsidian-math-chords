@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "Žádné nové výchozí zkratky ke sloučení.",
   noticeKeysAndCommandRequired: "Klávesy a příkaz jsou povinné.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "Název, začátek a konec jsou povinné.",
   noticeEnableEnvWrap: "Povolte obalení prostředí v nastavení Math Chords.",
   noticeMoveOutOfInlineMath: "Nejprve přesuňte kurzor mimo inline matematiku.",

@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "შერწყმის ახალი ნაგულისხმევი მალსახმობები არ არის.",
   noticeKeysAndCommandRequired: "საჭიროა გასაღებები და ბრძანება.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "სახელი, დასაწყისი და დასასრული აუცილებელია.",
   noticeEnableEnvWrap: "ჩართეთ გარემოს შეფუთვა Math Chords პარამეტრებში.",
   noticeMoveOutOfInlineMath: "გადაიტანეთ კარეტი საწყისი მათემატიკიდან.",

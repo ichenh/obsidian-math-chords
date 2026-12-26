@@ -27,4 +27,14 @@ describe("TikZ render cache", () => {
     cache.set("large", artifact(6));
     expect(cache.get("large")).toBeUndefined();
   });
+
+  it("counts native companion PDFs in the same budget as preview data", () => {
+    const cache = new TikzRenderCache(4, 10);
+    cache.set("a", artifact(4));
+    cache.set("b", { ...artifact(3), exportPdfBytes: new Uint8Array(6) });
+    expect(cache.get("a")).toBeUndefined();
+    expect(cache.getStats()).toEqual({ entries: 1, bytes: 9 });
+    cache.set("large", { ...artifact(3), exportPdfBytes: new Uint8Array(8) });
+    expect(cache.get("large")).toBeUndefined();
+  });
 });

@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "Birleştirilecek yeni varsayılan kısayol yok.",
   noticeKeysAndCommandRequired: "Tuşlar ve komut gereklidir.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "Ad, başlangıç ve bitiş gereklidir.",
   noticeEnableEnvWrap: "Math Chords ayarlarında ortam sarmalamayı etkinleştirin.",
   noticeMoveOutOfInlineMath: "Önce imleci satır içi matematikten çıkarın.",

@@ -188,6 +188,8 @@ export const locale: Record<TranslationKey, string> = {
   noticeNoDefaultsToMerge: "ஒன்றிணைக்க புதிய இயல்புநிலை குறுக்குவழிகள் எதுவும் இல்லை.",
   noticeKeysAndCommandRequired: "விசைகள் மற்றும் கட்டளை தேவை.",
   noticeInvalidKeySequence: "Enter a complete key sequence; each chord needs exactly one non-modifier key.",
+  noticeShortcutInUse: "This key sequence is already in use. Edit the existing shortcut or choose different keys.",
+  noticeShortcutsChanged: "Shortcuts are out of date. Check shortcuts.yaml and reload it before saving.",
   noticeEnvFieldsRequired: "பெயர், ஆரம்பம் மற்றும் முடிவு தேவை.",
   noticeEnableEnvWrap: "Math Chords அமைப்புகளில் சூழல் மடக்குதலை இயக்கவும்.",
   noticeMoveOutOfInlineMath: "முதலில் இன்லைன் கணிதத்திலிருந்து கேரட்டை நகர்த்தவும்.",

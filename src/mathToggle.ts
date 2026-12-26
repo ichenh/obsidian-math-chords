@@ -79,31 +79,16 @@ function normalizeDisplayContentForInline(
   const content = rawContent.slice(start, Math.max(start, end));
   const caret = clamp(rawCaret - start, 0, content.length);
 
-  let normalized = "";
-  const boundaryMap = new Array<number>(content.length + 1).fill(0);
-  let index = 0;
-  while (index < content.length) {
-    boundaryMap[index] = normalized.length;
-    const breakLength = lineBreakLengthAt(content, index);
-    if (breakLength > 0) {
-      normalized += " ";
-      for (let step = 1; step <= breakLength; step++) {
-        boundaryMap[index + step] = normalized.length;
-      }
-      index += breakLength;
-      continue;
-    }
-
-    normalized += content[index];
-    index++;
-    boundaryMap[index] = normalized.length;
-  }
-
-  const normalizedCaret = boundaryMap[caret] ?? normalized.length;
-  const leadingWhitespace = normalized.match(/^\s*/u)?.[0].length ?? 0;
-  const trailingWhitespace = normalized.match(/\s*$/u)?.[0].length ?? 0;
-  const trimmedEnd = Math.max(leadingWhitespace, normalized.length - trailingWhitespace);
-  const text = normalized.slice(leadingWhitespace, trimmedEnd);
+  // Only CRLF shrinks when a line break becomes a space. Map the one caret
+  // directly instead of allocating a boundary for every character.
+  let normalizedCaret = caret;
+  const normalized = content.replace(/\r\n?|\n/g, (lineBreak: string, at: number) => {
+    if (lineBreak.length === 2 && at + 2 <= caret) normalizedCaret -= 1;
+    return " ";
+  });
+  const withoutLeading = normalized.trimStart();
+  const leadingWhitespace = normalized.length - withoutLeading.length;
+  const text = withoutLeading.trimEnd();
 
   return {
     text,
