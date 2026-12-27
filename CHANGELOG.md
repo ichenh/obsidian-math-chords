@@ -7,6 +7,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.18] - 2026-12-27
+
+### Added
+
+- **Shortcut compatibility** appears on upgrade only when an existing command
+  has multiple interpretations. Compare the literal LaTeX with the results
+  from 0.5.16 and 0.5.17. The dialog preselects 0.5.17 and keeps commands
+  literal until you save a choice. The choice applies only to the affected
+  commands while they remain unchanged.
+- **Restore default shortcuts** replaces just the shortcut list. **Reset Math
+  Chords** also resets plugin preferences. Both actions ask for confirmation,
+  verify a backup before proceeding, and keep formula templates, favorites
+  and recent templates.
+
+### Changed
+
+- Generated `shortcuts.yaml` files use single-quoted commands so you can
+  write LaTeX directly, including a row break followed by a command.
+
+### Fixed
+
+- New and edited commands preserve consecutive backslashes exactly. For
+  example, `\\\frac{1}{2}` starts a new row with a fraction in a matrix.
+- Deleted shortcuts stay deleted after reload and restart, even when the
+  list is empty. **Add missing defaults** restores missing bindings on
+  request and leaves existing bindings in place.
+- Editing shortcuts preserves surrounding YAML comments, spacing and line
+  endings. Edits stop if the file has changed on disk or the change would
+  affect another binding.
+
 ## [0.5.17] - 2026-12-27
 
 ### Added

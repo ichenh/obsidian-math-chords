@@ -8,6 +8,9 @@ import {
   Plugin,
 } from "obsidian";
 import { ShortcutStore } from "./shortcutStore";
+import { backupShortcutSettings } from "./shortcutBackup";
+import { openShortcutCompatibilityDialog } from "./shortcutDialogs";
+import type { ShortcutCompatibility, ShortcutMode } from "./shortcutCompatibility";
 import { DEFAULT_SHORTCUTS } from "./defaults";
 import {
   DEFAULT_SETTINGS,
@@ -80,6 +83,7 @@ export default class ObsidianMathChordsPlugin extends Plugin {
       return (await adapter.exists(path)) ? adapter.read(path) : null;
     },
     (content) => this.app.vault.adapter.write(this.yamlPath(), content),
+    (compatibility) => this.persistShortcutCompatibility(compatibility),
   );
   get shortcuts(): ReadonlyMap<string, Shortcut> {
     return this.shortcutStore.entries;
@@ -251,6 +255,13 @@ export default class ObsidianMathChordsPlugin extends Plugin {
       });
     }
     this.addSettingTab(new ObsidianMathChordsSettingTab(this.app, this));
+    if (this.shortcutDifferences.length && !this.settings.shortcutCompatibility?.mode) {
+      this.app.workspace.onLayoutReady(() => {
+        if (this.leaderController && !this.settings.shortcutCompatibility?.mode) {
+          openShortcutCompatibilityDialog(this.app, this);
+        }
+      });
+    }
   }
 
   onunload(): void {
@@ -453,7 +464,11 @@ export default class ObsidianMathChordsPlugin extends Plugin {
     }
   }
 
-  async saveSettings(): Promise<void> {
+  saveSettings(): Promise<void> {
+    return this.queueSettingsSave();
+  }
+
+  private async queueSettingsSave(rollback?: () => void): Promise<void> {
     const snapshot: ObsidianMathChordsSettings = {
       ...this.settings,
       mathEnvironments: this.settings.mathEnvironments.map((environment) => ({
@@ -477,7 +492,15 @@ export default class ObsidianMathChordsPlugin extends Plugin {
         ...this.settings.settingsCollapsedTemplateFolders,
       ],
     };
-    const write = this.settingsWriteChain.then(() => this.saveData(snapshot));
+    const owner = this.settings;
+    const write = this.settingsWriteChain.then(() => {
+      // A rollback invalidates snapshots queued from the discarded settings.
+      if (owner !== this.settings) throw new Error("Settings changed before save.");
+      return this.saveData(snapshot);
+    }).catch((error: unknown) => {
+      if (owner === this.settings) rollback?.();
+      throw error;
+    });
     this.settingsWriteChain = write.catch(() => undefined);
     await write;
   }
@@ -487,11 +510,59 @@ export default class ObsidianMathChordsPlugin extends Plugin {
   }
 
   async reloadShortcuts(): Promise<void> {
-    const mergedCount = await this.shortcutStore.reload();
-    if (mergedCount > 0) {
-      new Notice(t("noticeMergedDefaults", String(mergedCount)));
+    await this.shortcutStore.reload(() => this.settings.shortcutCompatibility);
+    this.rebuildTrie();
+  }
+
+  get shortcutDifferences() {
+    return this.shortcutStore.differences;
+  }
+
+  get shortcutMode(): ShortcutMode {
+    // This is the initial comparison dropdown choice, never an implicit conversion.
+    return this.settings.shortcutCompatibility?.mode ?? "0.5.17";
+  }
+
+  async setShortcutMode(mode: ShortcutMode): Promise<void> {
+    await this.shortcutStore.selectMode(mode);
+    this.rebuildTrie();
+  }
+
+  private async persistShortcutCompatibility(compatibility: ShortcutCompatibility): Promise<void> {
+    const previous = this.settings.shortcutCompatibility;
+    this.settings.shortcutCompatibility = compatibility;
+    await this.queueSettingsSave(() => {
+      this.settings = { ...this.settings, shortcutCompatibility: previous };
+    });
+  }
+
+  async resetToDefaults(scope: "shortcuts" | "plugin"): Promise<string> {
+    const path = await this.shortcutStore.reset(
+      async (source) => {
+        await this.settingsWriteChain;
+        if (!this.manifest.dir) throw new Error("Plugin directory unavailable.");
+        return backupShortcutSettings(this.app.vault.adapter, this.manifest.dir, source);
+      },
+      async (compatibility) => {
+        if (scope === "shortcuts") return this.persistShortcutCompatibility(compatibility);
+        const settings = normalizeSettings(null);
+        settings.formulaPanelTemplates = cloneFormulaTemplateNodes(this.settings.formulaPanelTemplates);
+        settings.formulaPanelRecentTemplateIds = [...this.settings.formulaPanelRecentTemplateIds];
+        // Another window may save while the reset is writing to disk.
+        const previous = this.settings;
+        this.settings = settings;
+        await this.queueSettingsSave(() => {
+          this.settings = previous;
+        });
+      },
+    );
+    if (scope === "plugin") {
+      this.restartTikzRendering();
+      this.syncTikzRenderingState();
+      this.refreshFormulaExportControls?.();
     }
     this.rebuildTrie();
+    return path;
   }
 
   async mergeDefaultShortcuts(): Promise<number> {

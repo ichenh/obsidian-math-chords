@@ -9,7 +9,7 @@ import {
   type SettingDefinition,
   type SettingDefinitionItem,
 } from "obsidian";
-import { logAndNotice, runWithNotice } from "./errors";
+import { runWithNotice } from "./errors";
 import { validateMathEnvironment } from "./inputValidation";
 import { isValidKeySequence } from "./keys";
 import { t } from "./l10n/locale";
@@ -32,7 +32,11 @@ import type {
   MathEnvironment,
   Shortcut,
 } from "./types";
-import { ShortcutConflict } from "./shortcutStore";
+import {
+  notifyShortcutFailure,
+  openResetDialog,
+  openShortcutCompatibilityDialog,
+} from "./shortcutDialogs";
 import {
   appendFormulaTemplate,
   appendFormulaTemplateFolder,
@@ -260,8 +264,10 @@ export class ObsidianMathChordsSettingTab extends PluginSettingTab {
       {
         name: t("reloadYamlName"),
         desc: t("reloadYamlDesc"),
+        aliases: [t("reloadButton"), t("mergeDefaultsButton")],
         render: (setting) => this.configureReloadSetting(setting),
       },
+      ...this.shortcutActions(),
       {
         name: t("shortcutManagementHeading"),
         desc: t("shortcutManagementDesc"),
@@ -594,6 +600,50 @@ export class ObsidianMathChordsSettingTab extends PluginSettingTab {
       );
   }
 
+  // Both settings renderers use the same actions and visibility checks.
+  private shortcutActions() {
+    const refresh = () => this.refreshSettingsView();
+    const action = (
+      name: string,
+      desc: string,
+      label: string,
+      open: () => void,
+      visible?: () => boolean,
+    ) => ({
+      name,
+      desc,
+      aliases: [label],
+      visible,
+      render: (setting: Setting) => {
+        setting.setName(name).setDesc(desc).addButton((button) => {
+          button.setButtonText(label).setTooltip(name).onClick(open);
+          button.buttonEl.setAttr("aria-label", name);
+        });
+      },
+    });
+    return [
+      action(
+        t("shortcutCompatibilityName"),
+        t("shortcutCompatibilityDesc"),
+        t("shortcutCompatibilityButton"),
+        () => openShortcutCompatibilityDialog(this.app, this.plugin, refresh),
+        () => this.plugin.shortcutDifferences.length > 0,
+      ),
+      action(
+        t("shortcutResetName"),
+        t("shortcutResetDesc"),
+        t("resetConfirmButton"),
+        () => openResetDialog(this.app, this.plugin, "shortcuts", refresh),
+      ),
+      action(
+        t("pluginResetName"),
+        t("pluginResetDesc"),
+        t("resetConfirmButton"),
+        () => openResetDialog(this.app, this.plugin, "plugin", refresh),
+      ),
+    ];
+  }
+
   private configureReloadSetting(setting: Setting): void {
     setting
       .setName(t("reloadYamlName"))
@@ -837,11 +887,7 @@ export class ObsidianMathChordsSettingTab extends PluginSettingTab {
     try {
       await change();
     } catch (error) {
-      if (error instanceof ShortcutConflict) {
-        new Notice(t(error.reason === "duplicate" ? "noticeShortcutInUse" : "noticeShortcutsChanged"));
-      } else {
-        logAndNotice(failureMessage, error);
-      }
+      notifyShortcutFailure(error, failureMessage);
       return false;
     }
     this.refreshSettingsView();
@@ -1723,6 +1769,9 @@ export class ObsidianMathChordsSettingTab extends PluginSettingTab {
     this.renderEnvironmentManager(containerEl);
 
     this.configureReloadSetting(new Setting(containerEl));
+    for (const action of this.shortcutActions()) {
+      if (!action.visible || action.visible()) action.render(new Setting(containerEl));
+    }
 
     this.renderShortcutManager(containerEl);
     this.renderTemplateManager(containerEl);

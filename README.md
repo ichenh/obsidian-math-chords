@@ -32,7 +32,7 @@ Math remains the primary workflow, but templates are deliberately not limited to
 
 Default shortcuts are inspired by [LyX](https://www.lyx.org/) math-mode bindings.
 
-**Current release: v0.5.17.** See [CHANGELOG](CHANGELOG.md).
+**Current release: v0.5.18.** See [CHANGELOG](CHANGELOG.md).
 
 **Requires Obsidian 1.7.2+.** Keyboard-heavy; desktop recommended.
 
@@ -310,12 +310,12 @@ Shortcuts are a YAML array. The **leader key** is global (settings), not per ent
 
 ```yaml
 - keys: "F"
-  command: "\\frac{$$}{}"
+  command: '\frac{$$}{}'
   name: "Fraction"
   group: "Structures"
 
 - keys: "G A"
-  command: "\\alpha"
+  command: '\alpha'
   name: "alpha"
   group: "Greek"
 ```
@@ -323,7 +323,7 @@ Shortcuts are a YAML array. The **leader key** is global (settings), not per ent
 | Field | Required | Description |
 | :--- | :---: | :--- |
 | `keys` | yes | Key sequence after the leader. Space-separated tokens; modifiers use `+` (`Shift+S`, `G A`). |
-| `command` | yes | LaTeX snippet. Use `$$` once for the caret/selection position. Write `\frac` not `\\frac` in the settings UI (auto-normalized). |
+| `command` | yes | Enter literal LaTeX. Use `$$` once for the caret or selection. |
 | `name` | no | Label in the settings table and which-key popup. |
 | `group` | no | Grouping label in the settings table. |
 
@@ -533,7 +533,7 @@ No built-in command registers a default hotkey. Assign any desired bindings unde
 
 When cross-kind conversion is disabled, invoking the other math command inside an existing block leaves the note unchanged and shows a notice instead of creating invalid nested delimiters. Converting display math to inline math removes one wrapper-adjacent line break and replaces remaining internal line breaks with spaces, because inline Markdown math cannot span lines reliably.
 
-**Shortcut management:** shortcuts are grouped into compact, container-responsive sections. Each row keeps the readable name and raw LaTeX command while adding a derived MathJax preview and keycap-style sequence; narrow panes move keys and actions onto dedicated rows instead of clipping them. Visible previews render on demand so opening settings does not eagerly typeset the entire catalog. Search matches keys, names, commands, and groups without rebuilding the settings page. Add and edit operations use aligned native dialogs; deletions require confirmation. **Reload** re-reads YAML, and **Merge defaults** appends missing built-in shortcuts without overwriting yours. Formula previews are presentation-only and are never written to `shortcuts.yaml`.
+**Shortcut management:** shortcuts are grouped into compact, container-responsive sections. Each row keeps the readable name and raw LaTeX command while adding a derived MathJax preview and keycap-style sequence; narrow panes move keys and actions onto dedicated rows instead of clipping them. Visible previews render on demand so opening settings does not eagerly typeset the entire catalog. Search matches keys, names, commands, and groups without rebuilding the settings page. Add and edit operations use aligned native dialogs; deletions require confirmation. **Reload** re-reads YAML, and **Add missing defaults** appends missing built-in shortcuts without overwriting yours. Formula previews are presentation-only and are never written to `shortcuts.yaml`.
 
 **Template management:** templates use the same recursive tree and free reordering as the formula panel. Drag a handle to reorder siblings, move an item into another folder, or return it to the root; focus a handle and use the arrow keys for same-level reordering. Root and folder toolbars distinguish **new folder** from **new template**. Empty folders are allowed, and search matches template titles and Markdown bodies. Titles, source content, tree order, and collapsed state are saved in plugin settings.
 
@@ -541,11 +541,22 @@ When cross-kind conversion is disabled, invoking the other math command inside a
 
 ## Updating shortcuts
 
-On startup and **Reload**, Math Chords reads `shortcuts.yaml` and appends missing defaults. **Merge defaults** checks the active list. Existing bindings take precedence. Saving can reformat YAML.
+Math Chords seeds the default catalog only if `shortcuts.yaml` is missing. An existing file determines which bindings are active. Deleted defaults stay deleted after a reload, restart or upgrade. Use `[]` for an empty catalog.
 
-Adding or renaming a shortcut cannot replace another binding with the same normalized keys. To change that binding, edit its existing entry. If the file changed outside the plugin or could not be read, check the file and use **Reload** before saving again.
+Enter LaTeX directly in settings. For hand-edited YAML, use single quotes or a literal block so each backslash is literal, as in `command: '\frac{$$}{}'`. A row break `\\` immediately followed by `\frac` contains three consecutive backslashes. Double-quoted YAML strings still follow YAML escaping rules.
 
-To reset completely, delete `shortcuts.yaml` and reload the plugin (a fresh default file will be seeded).
+On upgrade, **Shortcut compatibility** appears only for existing commands with different interpretations. Compare the literal LaTeX with the 0.5.16 and 0.5.17 results. The dialog preselects 0.5.17. Commands stay literal until you save a choice. The choice is stored in plugin settings and applies only to affected, unchanged commands from the upgrade. Newly written commands always keep their original text.
+
+| Action | Effect |
+| :--- | :--- |
+| Reload YAML | Read the file without adding defaults or reformatting it. |
+| Add missing defaults | Append missing built-in sequences and keep existing bindings. |
+| Restore default shortcuts | After confirmation, replace the catalog with the factory shortcuts. Keep other plugin settings and templates. |
+| Reset Math Chords | After confirmation, restore plugin settings and shortcuts. Keep the template tree, contents, favorites and recent templates. Obsidian hotkeys are unaffected. |
+
+Both reset actions first copy and verify the existing `shortcuts.yaml` and `data.json` under `backups/<timestamp-and-id>/` in the plugin directory. A failed backup cancels the reset. To roll back, disable the plugin, copy the files from the same backup into the plugin directory, then enable it again.
+
+Routine edits patch only the targeted content and preserve untouched fields, comments, blank lines and line endings. The plugin refuses to overwrite conflicting bindings, external changes or YAML structures it cannot safely edit, such as shared aliases. You can edit the file directly and reload it.
 
 Regenerate the repo's default YAML from TypeScript:
 

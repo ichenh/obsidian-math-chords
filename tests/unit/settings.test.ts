@@ -245,3 +245,23 @@ describe("settings normalization", () => {
     );
   });
 });
+
+describe("shortcut compatibility migration", () => {
+  it("distinguishes a fresh install from unversioned user bindings", () => {
+    expect(normalizeSettings(null).shortcutCompatibility).toEqual({ mode: null, bindings: [] });
+    expect(normalizeSettings({ schemaVersion: 11 }).shortcutCompatibility).toBeNull();
+  });
+
+  it("rejects unknown readers and malformed binding metadata", () => {
+    const safe = { key: "f", literal: "\\\\\\frac{1}{2}" };
+    const settings = normalizeSettings({
+      shortcutCompatibility: { mode: "unknown", bindings: [false, null, { literal: 1 }, safe] },
+    });
+    expect(settings.shortcutCompatibility).toEqual({ mode: null, bindings: [safe] });
+  });
+
+  it("never normalizes backslashes in a custom environment", () => {
+    const environment = { name: "rows", begin: "\\\\begin{aligned}", end: "\\\\\\end{aligned}" };
+    expect(normalizeSettings({ mathEnvironments: [environment] }).mathEnvironments).toEqual([environment]);
+  });
+});

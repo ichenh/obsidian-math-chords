@@ -1,13 +1,13 @@
-import { parseYaml, stringifyYaml } from "obsidian";
+import { parseYaml } from "obsidian";
 import { isValidKeySequence } from "./keys";
 import { shortcutStorageKey as shortcutSequenceKey } from "./trie";
 import { DEFAULT_SHORTCUTS } from "./defaults";
-import { normalizeCommand } from "./inputValidation";
+import { defaultShortcutsYaml } from "./shortcutDefaultsYaml";
 import type { Shortcut } from "./types";
 
 export interface LoadShortcutsResult {
   shortcuts: Shortcut[];
-  mergedCount: number;
+  source: string;
 }
 
 export { shortcutSequenceKey };
@@ -35,7 +35,7 @@ export function validateShortcut(raw: unknown): Shortcut | null {
   const entry = raw as Record<string, unknown>;
   if (typeof entry.keys !== "string" || typeof entry.command !== "string") return null;
   if (!isValidKeySequence(entry.keys)) return null;
-  const command = normalizeCommand(entry.command);
+  const command = entry.command;
   if (!command.trim()) return null;
 
   return {
@@ -47,7 +47,7 @@ export function validateShortcut(raw: unknown): Shortcut | null {
 }
 
 export function parseShortcutsYaml(yaml: string): Shortcut[] {
-  if (!yaml.trim()) return [];
+  if (yaml.split(/\r?\n/).every((line) => /^\s*(?:#.*)?$/.test(line))) return [];
   const data: unknown = parseYaml(yaml);
   if (!Array.isArray(data)) throw new Error("shortcuts.yaml must contain a YAML array.");
 
@@ -66,43 +66,15 @@ export function parseShortcutsYaml(yaml: string): Shortcut[] {
   });
 }
 
-export function stringifyShortcutsYaml(shortcuts: Shortcut[]): string {
-  return stringifyYaml(shortcuts);
-}
-
+/** Existing files, even empty catalogs, are authoritative. Only a missing file is seeded. */
 export async function loadShortcuts(
   read: () => Promise<string | null>,
   write: (content: string) => Promise<void>,
 ): Promise<LoadShortcutsResult> {
-  const yaml = await read();
-  if (yaml !== null) {
-    const shortcuts = parseShortcutsYaml(yaml);
-    const { merged, added } = mergeShortcuts(shortcuts, DEFAULT_SHORTCUTS);
-    if (added.length > 0) {
-      try {
-        await write(stringifyShortcutsYaml(merged));
-      } catch (error) {
-        console.error("Math Chords: could not merge shortcuts into shortcuts.yaml.", error);
-        return { shortcuts, mergedCount: 0 };
-      }
-      return { shortcuts: merged, mergedCount: added.length };
-    }
-    return { shortcuts, mergedCount: 0 };
-  }
+  const source = await read();
+  if (source !== null) return { source, shortcuts: parseShortcutsYaml(source) };
 
-  const seeded = stringifyShortcutsYaml(DEFAULT_SHORTCUTS);
-  try {
-    await write(seeded);
-  } catch (error) {
-    console.error("Math Chords: could not write default shortcuts.yaml.", error);
-    return { shortcuts: [...DEFAULT_SHORTCUTS], mergedCount: 0 };
-  }
-  return { shortcuts: [...DEFAULT_SHORTCUTS], mergedCount: 0 };
-}
-
-export async function saveShortcuts(
-  write: (content: string) => Promise<void>,
-  shortcuts: Shortcut[],
-): Promise<void> {
-  await write(stringifyShortcutsYaml(shortcuts));
+  const seeded = defaultShortcutsYaml();
+  await write(seeded);
+  return { source: seeded, shortcuts: [...DEFAULT_SHORTCUTS] };
 }

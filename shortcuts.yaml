@@ -1,500 +1,500 @@
 - keys: "F"
-  command: "\\frac{$$}{}"
+  command: '\frac{$$}{}'
   name: "Fraction"
   group: "Structures"
 
 - keys: "S"
-  command: "\\sqrt{$$}"
+  command: '\sqrt{$$}'
   name: "Square root"
   group: "Structures"
 
 - keys: "Shift+R"
-  command: "\\sqrt[$$]{}"
+  command: '\sqrt[$$]{}'
   name: "Nth root"
   group: "Structures"
 
 - keys: "^"
-  command: "^{$$}"
+  command: '^{$$}'
   name: "Superscript"
   group: "Structures"
 
 - keys: "Shift+_"
-  command: "_{$$}"
+  command: '_{$$}'
   name: "Subscript"
   group: "Structures"
 
 - keys: "U"
-  command: "\\sum"
+  command: '\sum'
   name: "Sum"
   group: "Operators"
 
 - keys: "I"
-  command: "\\int"
+  command: '\int'
   name: "Integral"
   group: "Operators"
 
 - keys: "Shift+I"
-  command: "\\int_{$$}^{}"
+  command: '\int_{$$}^{}'
   name: "Integral with limits"
   group: "Operators"
 
 - keys: "Y"
-  command: "\\oint"
+  command: '\oint'
   name: "Contour integral"
   group: "Operators"
 
 - keys: "P"
-  command: "\\partial"
+  command: '\partial'
   name: "Partial"
   group: "Operators"
 
 - keys: "D"
-  command: "\\mathrm{d}$$"
+  command: '\mathrm{d}$$'
   name: "Derivative"
   group: "Operators"
 
 - keys: "Shift+P"
-  command: "\\prod_{$$}^{}"
+  command: '\prod_{$$}^{}'
   name: "Product"
   group: "Operators"
 
 - keys: "L"
-  command: "\\lim_{$$}"
+  command: '\lim_{$$}'
   name: "Limit"
   group: "Operators"
 
 - keys: "8"
-  command: "\\infty"
+  command: '\infty'
   name: "Infinity"
   group: "Operators"
 
 - keys: "'"
-  command: "'"
+  command: ''''
   name: "Prime"
   group: "Operators"
 
 - keys: "+"
-  command: "\\pm"
+  command: '\pm'
   name: "Plus-minus"
   group: "Operators"
 
 - keys: ","
-  command: "\\,"
+  command: '\,'
   name: "Thin space"
   group: "Operators"
 
 - keys: "= |"
-  command: "\\neq"
+  command: '\neq'
   name: "Not equal"
   group: "Operators"
 
 - keys: "\""
-  command: "\\ddot{$$}"
+  command: '\ddot{$$}'
   name: "Double dot"
   group: "Accents"
 
 - keys: "H"
-  command: "\\hat{$$}"
+  command: '\hat{$$}'
   name: "Hat"
   group: "Accents"
 
 - keys: "\\"
-  command: "\\grave{$$}"
+  command: '\grave{$$}'
   name: "Grave"
   group: "Accents"
 
 - keys: "/"
-  command: "\\acute{$$}"
+  command: '\acute{$$}'
   name: "Acute"
   group: "Accents"
 
 - keys: "&"
-  command: "\\tilde{$$}"
+  command: '\tilde{$$}'
   name: "Tilde"
   group: "Accents"
 
 - keys: "-"
-  command: "\\bar{$$}"
+  command: '\bar{$$}'
   name: "Bar"
   group: "Accents"
 
 - keys: "."
-  command: "\\dot{$$}"
+  command: '\dot{$$}'
   name: "Dot"
   group: "Accents"
 
 - keys: "Shift+V"
-  command: "\\breve{$$}"
+  command: '\breve{$$}'
   name: "Breve"
   group: "Accents"
 
 - keys: "Shift+U"
-  command: "\\check{$$}"
+  command: '\check{$$}'
   name: "Check"
   group: "Accents"
 
 - keys: "V"
-  command: "\\vec{$$}"
+  command: '\vec{$$}'
   name: "Vector"
   group: "Accents"
 
 - keys: "_"
-  command: "\\underline{$$}"
+  command: '\underline{$$}'
   name: "Underline"
   group: "Accents"
 
 - keys: "B"
-  command: "\\overline{$$}"
+  command: '\overline{$$}'
   name: "Overline"
   group: "Accents"
 
 - keys: "("
-  command: "\\left($$\\right)"
+  command: '\left($$\right)'
   name: "Parentheses"
   group: "Delimiters"
 
 - keys: "["
-  command: "\\left[$$\\right]"
+  command: '\left[$$\right]'
   name: "Square brackets"
   group: "Delimiters"
 
 - keys: "{"
-  command: "\\left\\{$$\\right\\}"
+  command: '\left\{$$\right\}'
   name: "Curly brackets"
   group: "Delimiters"
 
 - keys: "<"
-  command: "\\left\\langle$$\\right\\rangle"
+  command: '\left\langle$$\right\rangle'
   name: "Angle brackets"
   group: "Delimiters"
 
 - keys: ">"
-  command: "\\left)$$\\right("
+  command: '\left)$$\right('
   name: "Reverse parentheses"
   group: "Delimiters"
 
 - keys: "|"
-  command: "\\left|$$\\right|"
+  command: '\left|$$\right|'
   name: "Vertical bars"
   group: "Delimiters"
 
 - keys: "G A"
-  command: "\\alpha"
+  command: '\alpha'
   name: "alpha"
   group: "Greek"
 
 - keys: "G B"
-  command: "\\beta"
+  command: '\beta'
   name: "beta"
   group: "Greek"
 
 - keys: "G C"
-  command: "\\chi"
+  command: '\chi'
   name: "chi"
   group: "Greek"
 
 - keys: "G D"
-  command: "\\delta"
+  command: '\delta'
   name: "delta"
   group: "Greek"
 
 - keys: "G E"
-  command: "\\epsilon"
+  command: '\epsilon'
   name: "epsilon"
   group: "Greek"
 
 - keys: "G F"
-  command: "\\phi"
+  command: '\phi'
   name: "phi"
   group: "Greek"
 
 - keys: "G G"
-  command: "\\gamma"
+  command: '\gamma'
   name: "gamma"
   group: "Greek"
 
 - keys: "G H"
-  command: "\\eta"
+  command: '\eta'
   name: "eta"
   group: "Greek"
 
 - keys: "G I"
-  command: "\\iota"
+  command: '\iota'
   name: "iota"
   group: "Greek"
 
 - keys: "G J"
-  command: "\\varphi"
+  command: '\varphi'
   name: "varphi"
   group: "Greek"
 
 - keys: "G K"
-  command: "\\kappa"
+  command: '\kappa'
   name: "kappa"
   group: "Greek"
 
 - keys: "G L"
-  command: "\\lambda"
+  command: '\lambda'
   name: "lambda"
   group: "Greek"
 
 - keys: "G M"
-  command: "\\mu"
+  command: '\mu'
   name: "mu"
   group: "Greek"
 
 - keys: "G N"
-  command: "\\nu"
+  command: '\nu'
   name: "nu"
   group: "Greek"
 
 - keys: "G O"
-  command: "\\omega"
+  command: '\omega'
   name: "omega"
   group: "Greek"
 
 - keys: "G P"
-  command: "\\pi"
+  command: '\pi'
   name: "pi"
   group: "Greek"
 
 - keys: "G Q"
-  command: "\\vartheta"
+  command: '\vartheta'
   name: "vartheta"
   group: "Greek"
 
 - keys: "G R"
-  command: "\\rho"
+  command: '\rho'
   name: "rho"
   group: "Greek"
 
 - keys: "G S"
-  command: "\\sigma"
+  command: '\sigma'
   name: "sigma"
   group: "Greek"
 
 - keys: "G T"
-  command: "\\tau"
+  command: '\tau'
   name: "tau"
   group: "Greek"
 
 - keys: "G U"
-  command: "\\upsilon"
+  command: '\upsilon'
   name: "upsilon"
   group: "Greek"
 
 - keys: "G V"
-  command: "\\theta"
+  command: '\theta'
   name: "theta"
   group: "Greek"
 
 - keys: "G X"
-  command: "\\xi"
+  command: '\xi'
   name: "xi"
   group: "Greek"
 
 - keys: "G Y"
-  command: "\\psi"
+  command: '\psi'
   name: "psi"
   group: "Greek"
 
 - keys: "G Z"
-  command: "\\zeta"
+  command: '\zeta'
   name: "zeta"
   group: "Greek"
 
 - keys: "G Shift+D"
-  command: "\\Delta"
+  command: '\Delta'
   name: "Delta"
   group: "Greek"
 
 - keys: "G Shift+E"
-  command: "\\varepsilon"
+  command: '\varepsilon'
   name: "varepsilon"
   group: "Greek"
 
 - keys: "G Shift+F"
-  command: "\\Phi"
+  command: '\Phi'
   name: "Phi"
   group: "Greek"
 
 - keys: "G Shift+G"
-  command: "\\Gamma"
+  command: '\Gamma'
   name: "Gamma"
   group: "Greek"
 
 - keys: "G Shift+L"
-  command: "\\Lambda"
+  command: '\Lambda'
   name: "Lambda"
   group: "Greek"
 
 - keys: "G Shift+P"
-  command: "\\Pi"
+  command: '\Pi'
   name: "Pi"
   group: "Greek"
 
 - keys: "G Shift+S"
-  command: "\\Sigma"
+  command: '\Sigma'
   name: "Sigma"
   group: "Greek"
 
 - keys: "G Shift+T"
-  command: "\\varsigma"
+  command: '\varsigma'
   name: "varsigma"
   group: "Greek"
 
 - keys: "G Shift+U"
-  command: "\\Upsilon"
+  command: '\Upsilon'
   name: "Upsilon"
   group: "Greek"
 
 - keys: "G Shift+V"
-  command: "\\Theta"
+  command: '\Theta'
   name: "Theta"
   group: "Greek"
 
 - keys: "G Shift+O"
-  command: "\\Omega"
+  command: '\Omega'
   name: "Omega"
   group: "Greek"
 
 - keys: "G Shift+X"
-  command: "\\Xi"
+  command: '\Xi'
   name: "Xi"
   group: "Greek"
 
 - keys: "G Shift+Y"
-  command: "\\Psi"
+  command: '\Psi'
   name: "Psi"
   group: "Greek"
 
 - keys: "B N"
-  command: "\\left\\|$$\\right\\|"
+  command: '\left\|$$\right\|'
   name: "Norm"
   group: "Delimiters"
 
 - keys: "B F"
-  command: "\\left\\lfloor$$\\right\\rfloor"
+  command: '\left\lfloor$$\right\rfloor'
   name: "Floor"
   group: "Delimiters"
 
 - keys: "B E"
-  command: "\\left\\lceil$$\\right\\rceil"
+  command: '\left\lceil$$\right\rceil'
   name: "Ceiling"
   group: "Delimiters"
 
 - keys: "A W"
-  command: "\\widehat{$$}"
+  command: '\widehat{$$}'
   name: "Wide hat"
   group: "Accents"
 
 - keys: "W R"
-  command: "\\rightarrow"
+  command: '\rightarrow'
   name: "Right arrow"
   group: "Arrows"
 
 - keys: "W L"
-  command: "\\leftarrow"
+  command: '\leftarrow'
   name: "Left arrow"
   group: "Arrows"
 
 - keys: "W Shift+R"
-  command: "\\Rightarrow"
+  command: '\Rightarrow'
   name: "Double right arrow"
   group: "Arrows"
 
 - keys: "W Shift+L"
-  command: "\\Leftarrow"
+  command: '\Leftarrow'
   name: "Double left arrow"
   group: "Arrows"
 
 - keys: "W M"
-  command: "\\mapsto"
+  command: '\mapsto'
   name: "Maps to"
   group: "Arrows"
 
 - keys: "O T"
-  command: "\\times"
+  command: '\times'
   name: "Times"
   group: "Operators"
 
 - keys: "O C"
-  command: "\\cdot"
+  command: '\cdot'
   name: "Center dot"
   group: "Operators"
 
 - keys: "O D"
-  command: "\\div"
+  command: '\div'
   name: "Divide"
   group: "Operators"
 
 - keys: "O E"
-  command: "\\equiv"
+  command: '\equiv'
   name: "Equivalent"
   group: "Operators"
 
 - keys: "O L"
-  command: "\\leq"
+  command: '\leq'
   name: "Less or equal"
   group: "Operators"
 
 - keys: "O G"
-  command: "\\geq"
+  command: '\geq'
   name: "Greater or equal"
   group: "Operators"
 
 - keys: "O A"
-  command: "\\approx"
+  command: '\approx'
   name: "Approx"
   group: "Operators"
 
 - keys: "O I"
-  command: "\\in"
+  command: '\in'
   name: "Element of"
   group: "Operators"
 
 - keys: "O U"
-  command: "\\cup"
+  command: '\cup'
   name: "Union"
   group: "Operators"
 
 - keys: "O Shift+U"
-  command: "\\cap"
+  command: '\cap'
   name: "Intersection"
   group: "Operators"
 
 - keys: "O Shift+N"
-  command: "\\nabla"
+  command: '\nabla'
   name: "Nabla"
   group: "Operators"
 
 - keys: "Shift+B"
-  command: "\\boldsymbol{$$}"
+  command: '\boldsymbol{$$}'
   name: "Bold symbol"
   group: "Fonts"
 
 - keys: "T B"
-  command: "\\mathbf{$$}"
+  command: '\mathbf{$$}'
   name: "Bold"
   group: "Fonts"
 
 - keys: "T C"
-  command: "\\mathcal{$$}"
+  command: '\mathcal{$$}'
   name: "Caligraphic"
   group: "Fonts"
 
 - keys: "T R"
-  command: "\\mathrm{$$}"
+  command: '\mathrm{$$}'
   name: "Roman"
   group: "Fonts"
 
 - keys: "T Shift+R"
-  command: "\\mathbb{$$}"
+  command: '\mathbb{$$}'
   name: "Blackboard bold"
   group: "Fonts"
 
 - keys: "T T"
-  command: "\\text{$$}"
+  command: '\text{$$}'
   name: "Text"
   group: "Fonts"
 

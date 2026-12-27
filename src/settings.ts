@@ -9,6 +9,7 @@ import {
 } from "./formulaTemplateModel";
 import { isValidChord, isValidKeySequence } from "./keys";
 import { validateMathEnvironment } from "./inputValidation";
+import { readShortcutCompatibility, type ShortcutCompatibility } from "./shortcutCompatibility";
 import { normalizeTikzFontName } from "./tikz/fonts";
 
 export const DEFAULT_MATH_BRACE_NAV_NEXT = "Alt+ArrowRight";
@@ -67,6 +68,7 @@ export const DEFAULT_MATH_ENVIRONMENTS: MathEnvironment[] = [
 
 export interface ObsidianMathChordsSettings {
   schemaVersion: number;
+  shortcutCompatibility: ShortcutCompatibility | null;
   enabled: boolean;
   showHintPopup: boolean;
   showInlinePreview: boolean;
@@ -107,6 +109,7 @@ export interface ObsidianMathChordsSettings {
 
 export const DEFAULT_SETTINGS: ObsidianMathChordsSettings = {
   schemaVersion: SETTINGS_SCHEMA_VERSION,
+  shortcutCompatibility: { mode: null, bindings: [] },
   enabled: true,
   showHintPopup: true,
   showInlinePreview: true,
@@ -268,6 +271,9 @@ export function normalizeSettings(data: Record<string, unknown> | null): Obsidia
 
   return {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
+    shortcutCompatibility: data === null
+      ? { mode: null, bindings: [] }
+      : readShortcutCompatibility(migrated.shortcutCompatibility),
     enabled: raw.enabled !== false,
     showHintPopup: raw.showHintPopup !== false,
     showInlinePreview: raw.showInlinePreview !== false,
